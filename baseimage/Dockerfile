@@ -169,11 +169,16 @@ RUN echo 'export HADOOP_HOME=/opt/hadoop' >> /etc/profile && \
 USER airflow
 WORKDIR /opt/airflow
 
-RUN python3 -m venv venv && \
-    venv/bin/pip install --upgrade pip wheel && \
-    CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt" && \
-    # venv/bin/pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}" && \
-    venv/bin/pip install -r /opt/airflow/requirements.txt --constraint "${CONSTRAINT_URL}"
+RUN uv init && \
+    uv venv venv --python ${PYTHON_VERSION} && \
+    uv add -r /opt/airflow/requirements.txt
+
+
+# RUN python3 -m venv venv && \
+#     venv/bin/pip install --upgrade pip wheel && \
+#     CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt" && \
+#     # venv/bin/pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}" && \
+#     venv/bin/pip install -r /opt/airflow/requirements.txt --constraint "${CONSTRAINT_URL}"
 
 USER spark
 

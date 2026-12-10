@@ -180,14 +180,16 @@ elif [ "$NODE_TYPE" == "edgenode" ]; then
     done
     echo "Spark JARs are synced! Proceeding with service start."
 
-    ## 5. Start Kyuubi gateway
+    # # 5. Start Spark Thrift Server
+    # echo "Starting Spark Thrift Server..."
+    # su - spark -c "$SPARK_HOME/sbin/start-thriftserver.sh --master yarn --deploy-mode client --conf spark.dynamicAllocation.enabled=false"
+
+    # 5. Start Kyuubi gateway
     echo "Starting Kyuubi gateway Server..."
     su - spark -c "$KYUUBI_HOME/conf/kyuubi-env.sh"
     su - spark -c "$KYUUBI_HOME/bin/kyuubi run"
 
-    # # 5. Start Spark Thrift Server
-    # echo "Starting Spark Thrift Server..."
-    # su - spark -c "$SPARK_HOME/sbin/start-thriftserver.sh --master yarn --deploy-mode client --conf spark.dynamicAllocation.enabled=false"
+
 
     # # 6. Start Spark Connect
     # echo "Starting Spark Connect Server..."
