@@ -55,7 +55,7 @@
         <!-- Node Manager Memory Config -->
         <property>
                 <name>yarn.nodemanager.resource.memory-mb</name>
-                <value>4096</value>
+                <value>6144</value>
         </property>
         <property>
                 <name>yarn.scheduler.minimum-allocation-mb</name>
@@ -63,7 +63,7 @@
         </property>
         <property>
                 <name>yarn.scheduler.maximum-allocation-mb</name>
-                <value>1024</value>
+                <value>2048</value>
         </property>
         <property>
                 <name>yarn.nodemanager.vmem-check-enabled</name>

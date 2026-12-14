@@ -1,8 +1,3 @@
--- Setup Environment
-DROP DATABASE IF EXISTS raw CASCADE;
-CREATE DATABASE raw;
-USE raw;
-
 --------------------------------------------------------------------------------
 -- 1. CLEANUP
 --------------------------------------------------------------------------------
@@ -10,6 +5,13 @@ DROP TABLE IF EXISTS raw.dim_products;
 DROP TABLE IF EXISTS raw.dim_stores;
 DROP TABLE IF EXISTS raw.fact_sales_bronze;
 DROP TABLE IF EXISTS raw.sales_analytics_gold;
+-- Setup Environment
+DROP DATABASE IF EXISTS raw CASCADE;
+CREATE DATABASE raw;
+USE raw;
+
+
+
 
 --------------------------------------------------------------------------------
 -- 2. DIMENSION A: Products (50k rows)
@@ -59,7 +61,7 @@ SELECT
     CAST(RAND() * 1000 AS BIGINT) AS store_id,
     current_timestamp() - (id * INTERVAL 5 SECONDS) AS sale_timestamp,
     CAST((RAND() * 10) + 1 AS INT) AS quantity
-FROM range(10000000);
+FROM range(1000000);
 
 --------------------------------------------------------------------------------
 -- 5. GOLD TABLE: Triple Join + Analytical Window

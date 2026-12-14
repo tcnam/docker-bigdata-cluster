@@ -47,4 +47,8 @@
       <name>hadoop.proxyuser.spark.groups</name>
       <value>*</value>
   </property>
+  <property>
+      <name>hadoop.prometheus.endpoint.enabled</name>
+      <value>true</value>
+  </property>
 </configuration>

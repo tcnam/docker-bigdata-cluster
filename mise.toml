@@ -19,7 +19,9 @@ run = '''
   ".\\services\\cluster\\historyserver",
   ".\\services\\cluster\\metastore",
   ".\\services\\cluster\\sparkgateway",
-  ".\\services\\cluster\\krb5kdc"
+  ".\\services\\cluster\\krb5kdc",
+  ".\\services\\cluster\\prometheus",
+  ".\\services\\cluster\\grafana"
 ] %}
 mkdir {{ dirs | join(" ") }}
 {% else %}
@@ -33,7 +35,9 @@ mkdir {{ dirs | join(" ") }}
   "./services/cluster/historyserver",
   "./services/cluster/metastore",
   "./services/cluster/sparkgateway",
-  "./services/cluster/krb5kdc"
+  "./services/cluster/krb5kdc",
+  "./services/cluster/prometheus",
+  "./services/cluster/grafana"
 ] %}
 mkdir -p {{ dirs | join(" ") }}
 {% endif %}
@@ -53,7 +57,9 @@ run = '''
   ".\\services\\cluster\\historyserver",
   ".\\services\\cluster\\metastore",
   ".\\services\\cluster\\sparkgateway",
-  ".\\services\\cluster\\krb5kdc"
+  ".\\services\\cluster\\krb5kdc",
+  ".\\services\\cluster\\prometheus",
+  ".\\services\\cluster\\grafana"
 ] %}
 rmdir /S /Q {{ dirs | join(" ") }}
 {% else %}
@@ -67,7 +73,9 @@ rmdir /S /Q {{ dirs | join(" ") }}
   "./services/cluster/historyserver",
   "./services/cluster/metastore",
   "./services/cluster/sparkgateway",
-  "./services/cluster/krb5kdc"
+  "./services/cluster/krb5kdc",
+  "./services/cluster/prometheus",
+  "./services/cluster/grafana"
 ] %}
 rm -rf {{ dirs | join(" ") }}
 {% endif %}
@@ -84,7 +92,9 @@ mkdir \
   .\\services\\local\\metastore \
   .\\services\\local\\airflow_share\\logs \
   .\\services\\local\\airflow_share\\dags \
-  .\\services\\local\\airflow_share\\plugins
+  .\\services\\local\\airflow_share\\plugins \
+  .\\services\\local\\prometheus \
+  .\\services\\local\\grafana
 {% else %}
 mkdir -p \
   ./services/local/master \
@@ -93,7 +103,9 @@ mkdir -p \
   ./services/local/metastore \
   ./services/local/airflow_share/logs \
   ./services/local/airflow_share/dags \
-  ./services/local/airflow_share/plugins
+  ./services/local/airflow_share/plugins \
+  ./services/local/prometheus \
+  ./services/local/grafana
 {% endif %}
 '''
 
@@ -108,7 +120,9 @@ rmdir /S /Q \
   .\\services\\local\\metastore \
   .\\services\\local\\airflow_share\\logs \
   .\\services\\local\\airflow_share\\dags \
-  .\\services\\local\\airflow_share\\plugins
+  .\\services\\local\\airflow_share\\plugins \
+  .\\services\\local\\prometheus \
+  .\\services\\local\\grafana
 {% else %}
 rm -rf \
   ./services/local/master \
@@ -117,7 +131,9 @@ rm -rf \
   ./services/local/metastore \
   ./services/local/airflow_share/logs \
   ./services/local/airflow_share/dags \
-  ./services/local/airflow_share/plugins
+  ./services/local/airflow_share/plugins \
+  ./services/local/prometheus \
+  ./services/local/grafana
 {% endif %}
 '''
 
@@ -186,6 +202,18 @@ run = "docker compose -f docker-compose-local.yml -p local up"
 [tasks."docker:stop_local"]
 description = "Stop the local container and remove volumes"
 run = "docker compose -p local down -v"
+
+[tasks."docker:start_monitoring"]
+description = "Start only the monitoring services on the local stack"
+run = "MONITORING_ENV=local PROMETHEUS_CONFIG=./conf/monitoring/prometheus-local.yml docker compose -f docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
+
+[tasks."docker:start_monitoring_cluster"]
+description = "Start monitoring stack (cAdvisor, Prometheus, Grafana) on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=./conf/monitoring/prometheus-cluster.yml docker compose -f docker-compose-cluster.yml -f docker-compose-monitoring.yml -p cluster up -d cadvisor prometheus grafana"
+
+[tasks."docker:stop_monitoring"]
+description = "Stop only the monitoring services on the local stack"
+run = "docker compose -f docker-compose-local.yml -p local stop cadvisor prometheus grafana"
 
 [tasks.storage_usage_info]
 description = "Show storage usgae on wsl"

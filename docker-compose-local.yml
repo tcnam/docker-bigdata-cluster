@@ -1,3 +1,6 @@
+include:
+  - docker-compose-monitoring.yml
+
 services:
   master:
     image: ${hadoop_base_image}
@@ -9,7 +12,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
     ports:
       - "9870:9870" # hdfs WebUI
       - "8088:8088" #Resource Manager WebUI
@@ -32,7 +35,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
     ports:
       - "9864:9864"   # DataNode UI
       - "8042:8042"   # NodeManager UI
@@ -56,7 +59,7 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - metastore:/var/lib/postgresql/data
-      - ./setupScripts/metastore:/docker-entrypoint-initdb.d
+      - ./setup_scripts/metastore:/docker-entrypoint-initdb.d
     ports:
       - "5432:5432"
     deploy:
@@ -80,7 +83,7 @@ services:
       - config_kyuubi:/opt/kyuubi/conf
       # - workspace:/workspace
       - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
     depends_on:
       - master
       - worker
@@ -91,6 +94,7 @@ services:
       - "10002:10002"
       - "10009:10009" # KYUUBI JDBC
       - "10099:10099" # KYUUBI REST
+      - "10019:10019" # KYUUBI Prometheus Metrics
       - "8000:8000" # SQLMESH UI Project
     deploy:
       resources:

@@ -113,8 +113,10 @@ ENV HADOOP_HOME=/opt/hadoop \
     HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop \
     HIVE_CONF_DIR=/opt/hive/conf \
     KYUUBI_HOME=/opt/kyuubi \
-    KYUUBI_CONF_DIR=/opt/kyuubi/conf \
-    PATH=/opt/hadoop/bin:/opt/hadoop/sbin:/opt/spark/bin:/opt/spark/sbin:/opt/hive/bin:/opt/kyuubi/bin:/opt/airflow/venv/bin:$PATH
+    KYUUBI_CONF_DIR=/opt/kyuubi/conf
+
+# Separate ENV so ${*_HOME} vars above are expanded (and /usr/local/bin is included)
+ENV PATH=${HADOOP_HOME}/bin:${HADOOP_HOME}/sbin:${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${HIVE_HOME}/bin:${KYUUBI_HOME}/bin:${AIRFLOW_HOME}/.venv/bin:/usr/local/bin:${PATH}
 
 # 5. Consolidated User & Directory Logic
 RUN groupadd hadoop && \
@@ -144,25 +146,14 @@ RUN groupadd hadoop && \
 
 
 # 6. Final Profile setup (Exact strings from original)
-RUN echo 'export HADOOP_HOME=/opt/hadoop' >> /etc/profile && \
-    echo 'export HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop' >> /etc/profile && \
-    echo 'export SPARK_HOME=/opt/spark' >> /etc/profile && \
-    echo 'export AIRFLOW_HOME=/opt/airflow' >> /etc/profile && \
-    echo 'export AIRFLOW_CONFIG=/opt/airflow/config/airflow.cfg' >> /etc/profile && \
-    echo 'export JAVA_HOME=/usr/lib/jvm/java-jdk/jre' >> /etc/profile && \
-    echo 'export LD_LIBRARY_PATH=$HADOOP_HOME/lib/native' >> /etc/profile && \
-    echo 'export HIVE_HOME=/opt/hive' >> /etc/profile && \
-    echo 'export HIVE_CONF_DIR=$HIVE_HOME/conf' >> /etc/profile && \
-    echo 'export POSTGRES_HOST=metastore' >> /etc/profile && \
-    echo 'export POSTGRES_DB=metastore' >> /etc/profile && \
-    echo 'export POSTGRES_USER=hive' >> /etc/profile && \
-    echo 'export POSTGRES_PASSWORD=hive' >> /etc/profile && \
-    echo 'export KRB5_CONFIG=/etc/krb5.conf' >> /etc/profile && \
-    echo 'export KYUUBI_HOME=/opt/kyuubi' >> /etc/profile && \
-    echo 'export KYUUBI_CONF_DIR=/opt/kyuubi/conf' >> /etc/profile && \
-    echo "export PYSPARK_PYTHON=/usr/bin/python3">> /etc/profile && \
-    echo "export PYSPARK_DRIVER_PYTHON=/usr/bin/python3">> /etc/profile && \
-    echo 'export PATH=$HADOOP_HOME/bin:$HADOOP_HOME/sbin:$SPARK_HOME/bin:$SPARK_HOME/sbin:$HIVE_HOME/bin:$KYUUBI_HOME/bin:$AIRFLOW_HOME/venv/bin:$PATH:/usr/local/bin' >> /etc/profile
+# Mirror ENV to /etc/profile.d for login shells (e.g., `su - <user>`)
+RUN mkdir -p /etc/profile.d && \
+    env | while IFS='=' read -r k v; do \
+      case "$k" in \
+        JAVA_*|JRE_*|HADOOP_*|SPARK_*|HIVE_*|KYUUBI_*|AIRFLOW_*|PYSPARK_*|KRB5_*|HDFS_*|YARN_*|POSTGRES_*|LD_LIBRARY_PATH|PATH) \
+          printf "export %s='%s'\n" "$k" "$v" ;; \
+      esac; \
+    done > /etc/profile.d/bigdata.sh
 
 # 7. Secure Airflow Installation with Constraints
 # Switch to airflow user so the venv is owned by the correct user, not root.
@@ -170,8 +161,7 @@ USER airflow
 WORKDIR /opt/airflow
 
 RUN uv init && \
-    uv venv venv --python ${PYTHON_VERSION} && \
-    uv add -r /opt/airflow/requirements.txt
+    uv add --no-cache -r /opt/airflow/requirements.txt
 
 
 # RUN python3 -m venv venv && \
@@ -181,7 +171,5 @@ RUN uv init && \
 #     venv/bin/pip install -r /opt/airflow/requirements.txt --constraint "${CONSTRAINT_URL}"
 
 USER spark
-
-RUN mise use -g python@3.11
 
 WORKDIR /workspace

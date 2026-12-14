@@ -1,0 +1,77 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: "kyuubi"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["sparkgateway:10019"]
+        labels:
+          node: "sparkgateway"
+          role: "gateway"
+          env: "cluster"
+
+  - job_name: "yarn-resourcemanager"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["resourcemanager:8088"]
+        labels:
+          node: "resourcemanager"
+          role: "resourcemanager"
+          env: "cluster"
+
+  - job_name: "yarn-nodemanager"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["worker1:8042"]
+        labels:
+          node: "worker1"
+          role: "nodemanager"
+          env: "cluster"
+      - targets: ["worker2:8042"]
+        labels:
+          node: "worker2"
+          role: "nodemanager"
+          env: "cluster"
+      - targets: ["worker3:8042"]
+        labels:
+          node: "worker3"
+          role: "nodemanager"
+          env: "cluster"
+
+  - job_name: "hdfs-namenode"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["namenode:9870"]
+        labels:
+          node: "namenode"
+          role: "namenode"
+          env: "cluster"
+
+  - job_name: "hdfs-datanode"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["worker1:9864"]
+        labels:
+          node: "worker1"
+          role: "datanode"
+          env: "cluster"
+      - targets: ["worker2:9864"]
+        labels:
+          node: "worker2"
+          role: "datanode"
+          env: "cluster"
+      - targets: ["worker3:9864"]
+        labels:
+          node: "worker3"
+          role: "datanode"
+          env: "cluster"

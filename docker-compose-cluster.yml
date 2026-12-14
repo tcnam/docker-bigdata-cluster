@@ -9,7 +9,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     ports:
       - "9870:9870" # hdfs WebUI
     deploy:
@@ -31,7 +31,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     ports:
       - "8088:8088" #Resource Manager WebUI
     deploy:
@@ -53,7 +53,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     # ports:
     #   - "50090:50090" #secondary namenode metadata service
     deploy:
@@ -75,7 +75,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     ports:
       - "9864:9864"   # DataNode UI (Worker 1)
       - "8042:8042"   # NodeManager UI (Worker 1)
@@ -102,7 +102,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     ports:
       - "9865:9864"   # DataNode UI (Worker 2) mapped to host 9865
       - "8043:8042"   # NodeManager UI (Worker 2) mapped to host 8043
@@ -129,7 +129,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     ports:
       - "9866:9864"   # DataNode UI (Worker 3) mapped to host 9866
       - "8044:8042"   # NodeManager UI (Worker 3) mapped to host 8044
@@ -159,7 +159,7 @@ services:
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     depends_on:
       - namenode
       - secondarynamenode
@@ -207,7 +207,7 @@ services:
       - config_hive:/opt/hive/conf
       - config_kyuubi:/opt/kyuubi/conf
       - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     depends_on:
       - namenode
       - secondarynamenode
@@ -223,6 +223,7 @@ services:
       - "10002:10002"
       - "10009:10009"
       - "10099:10099"
+      - "10019:10019" # KYUUBI Prometheus Metrics
     deploy:
       resources:
         limits:
@@ -242,7 +243,7 @@ services:
   #     - config_spark:/opt/spark/conf 
   #     - workspace:/workspace    
   #     - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-  #     - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+  #     - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
   #   depends_on:
   #     - namenode
   #     - secondarynamenode
@@ -268,7 +269,7 @@ services:
   #   volumes:
   #     - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
   #     - krb5kdc:/var/kerberos
-  #     - ./setupScripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+  #     - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
   #   # Kerberos uses Port 88 (UDP/TCP) and 749 for Admin
   #   ports:
   #     - "88:88"

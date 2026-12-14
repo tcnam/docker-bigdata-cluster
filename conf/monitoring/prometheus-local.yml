@@ -1,0 +1,57 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: "kyuubi"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["edgenode:10019"]
+        labels:
+          node: "edgenode"
+          role: "gateway"
+          env: "local"
+
+  - job_name: "yarn-resourcemanager"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["master:8088"]
+        labels:
+          node: "master"
+          role: "resourcemanager"
+          env: "local"
+
+  - job_name: "yarn-nodemanager"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["worker:8042"]
+        labels:
+          node: "worker"
+          role: "nodemanager"
+          env: "local"
+
+  - job_name: "hdfs-namenode"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["master:9870"]
+        labels:
+          node: "master"
+          role: "namenode"
+          env: "local"
+
+  - job_name: "hdfs-datanode"
+    metrics_path: /prom
+    static_configs:
+      - targets: ["worker:9864"]
+        labels:
+          node: "worker"
+          role: "datanode"
+          env: "local"
