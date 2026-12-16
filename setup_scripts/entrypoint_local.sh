@@ -33,6 +33,22 @@ check_spark_jars_synced() {
     fi
 }
 
+wait_for_port() {
+    local HOST=$1
+    local PORT=$2
+    until nc -z "$HOST" "$PORT"; do
+        echo "Waiting for $HOST:$PORT..."
+        sleep 2
+    done
+}
+
+wait_for_airflow_migrations() {
+    until su - airflow -c "airflow db check-migrations" > /dev/null 2>&1; do
+        echo "Waiting for Airflow DB migrations to complete..."
+        sleep 3
+    done
+}
+
 NODE_TYPE=$1
 
 echo "NODE TYPE: $NODE_TYPE"
@@ -184,16 +200,56 @@ elif [ "$NODE_TYPE" == "edgenode" ]; then
     # echo "Starting Spark Thrift Server..."
     # su - spark -c "$SPARK_HOME/sbin/start-thriftserver.sh --master yarn --deploy-mode client --conf spark.dynamicAllocation.enabled=false"
 
-    # 5. Start Kyuubi gateway
+    # 6. Start Kyuubi gateway
     echo "Starting Kyuubi gateway Server..."
     su - spark -c "$KYUUBI_HOME/conf/kyuubi-env.sh"
     su - spark -c "$KYUUBI_HOME/bin/kyuubi run"
 
-
-
-    # # 6. Start Spark Connect
+    # # 7. Start Spark Connect
     # echo "Starting Spark Connect Server..."
     # su - spark -c "$SPARK_HOME/sbin/start-connect-server.sh --master yarn --deploy-mode client"
+
+elif [ "$NODE_TYPE" == "airflow_init" ]; then
+    wait_for_port "metastore" 5432
+    mkdir -p /opt/airflow/{dags,logs,plugins,config}
+    chown -R airflow:hadoop /opt/airflow/{dags,logs,plugins,config}
+
+    echo "Running Airflow DB migration against metastore:5432..."
+    su - airflow -c "airflow db migrate"
+    echo "Airflow DB initialization complete."
+    exit 0
+
+elif [ "$NODE_TYPE" == "airflow_apiserver" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow api-server"
+
+elif [ "$NODE_TYPE" == "airflow_scheduler" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow scheduler"
+
+elif [ "$NODE_TYPE" == "airflow_dag_processor" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow dag-processor"
+
+elif [ "$NODE_TYPE" == "airflow_triggerer" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow triggerer"
+
+elif [ "$NODE_TYPE" == "airflow_worker" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_port "redis" 6379
+    wait_for_port "airflow-apiserver" 8080
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow celery worker"
+
+elif [ "$NODE_TYPE" == "airflow_flower" ]; then
+    wait_for_port "redis" 6379
+    wait_for_airflow_migrations
+    exec su - airflow -c "airflow celery flower"
 else
     echo "Unknown NODE_TYPE: $NODE_TYPE"
     exit 1

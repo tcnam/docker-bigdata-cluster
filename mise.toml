@@ -215,6 +215,14 @@ run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=./conf/monitoring/prometheus-clu
 description = "Stop only the monitoring services on the local stack"
 run = "docker compose -f docker-compose-local.yml -p local stop cadvisor prometheus grafana"
 
+[tasks."docker:start_airflow"]
+description = "Start only the Airflow services (plus metastore & redis) on the local stack"
+run = "docker compose -f docker-compose-local.yml -p local up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."docker:stop_airflow"]
+description = "Stop only the Airflow services on the local stack"
+run = "docker compose -f docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
 [tasks.storage_usage_info]
 description = "Show storage usgae on wsl"
 run = "sudo du -h --max-depth=1 -x / | sort -hr"
