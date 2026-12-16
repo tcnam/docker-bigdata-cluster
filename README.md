@@ -20,7 +20,7 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 | **SQL Gateway** | Apache Kyuubi | `1.12.0` | `apache-kyuubi-1.12.0-bin.tgz` | Java 8, Spark `3.5.x` | Launches Spark SQL engines on YARN (`cluster` mode by default); exposes Prometheus metrics on `:10019` |
 | **Catalog / Metastore** | Apache Hive (Metastore) | `3.1.3` | `apache-hive-3.1.3-bin.tar.gz` | Java 8 | Runs on `edgenode` (local) / `sparkgateway` (cluster) over RPC `:9083` |
 | **Metastore & Metadata DB** | PostgreSQL | `13-alpine` | `postgres:13-alpine` | Alpine Linux | Stores Hive Metastore schema (`metastore`); in local mode also shared by Airflow (`airflow` DB + Celery result backend) |
-| **Table Format** | Apache Iceberg | `1.7.2` | `iceberg-spark-runtime-3.5_2.12-1.7.2.jar` | Spark `3.5`, Scala `2.12` | **Must be `>= 1.7.2` with Spark `3.5.4+`** (older `1.5.x`/`1.6.x` crash executors with `SIGSEGV` in `VectorizedSparkParquetReaders` due to `closeIfFreeable()`) |
+| **Table Format** | Apache Iceberg | `1.5.2` | `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` | Spark `3.5`, Scala `2.12` | Matches Spark `3.5.x` and Scala `2.12` (`1.7.2` JAR is archived in `baseimage/3rdjars/archive/`) |
 | **Table Format** | Delta Lake | `3.3.2` | `delta-spark_2.12-3.3.2.jar` + `delta-storage-3.3.2.jar` | Spark `3.5`, Scala `2.12` | Must match Spark `3.5.x` and Scala `2.12` |
 | **Remote Spark** | Spark Connect | `3.5.5` | `spark-connect_2.12-3.5.5.jar` | Spark `3.5.5`, Scala `2.12` | Must match `SPARK_VERSION` exactly |
 | **Orchestration** | Apache Airflow | `3.3.2` | Installed in `hadoop_base` (`/opt/airflow/.venv` via `uv`) | Python `3.12`, CeleryExecutor | Uses `${hadoop_base_image}` (`namtr/hadoop_base:1.1`) with `pyspark==3.5.5`, `pyarrow`, `psycopg2`; `airflow-worker` mounts Hadoop & Spark configs |
@@ -31,13 +31,13 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 
 ### 2. Cross-Service Integration Matrix
 
-| Service | Hadoop `3.4.1` | Spark `3.5.5` | Hive `3.1.3` | Kyuubi `1.12.0` | Iceberg `1.7.2` | Delta `3.3.2` | Postgres `13` | Prometheus `2.55` |
+| Service | Hadoop `3.4.1` | Spark `3.5.5` | Hive `3.1.3` | Kyuubi `1.12.0` | Iceberg `1.5.2` | Delta `3.3.2` | Postgres `13` | Prometheus `2.55` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Hadoop `3.4.1`** | — | YARN + HDFS + Shuffle JAR | HDFS warehouse | YARN AM / HDFS | HDFS storage | HDFS storage | — | Native `/prom` |
 | **Spark `3.5.5`** | Submits on YARN (`cluster`) | — | HMS `:9083` (`hive` catalog) | Engine (`SPARK_SQL`) | `SparkCatalog` / Extensions | `DeltaSparkSessionExtension` | Indirect via HMS | Via Kyuubi / YARN |
 | **Hive `3.1.3`** | Writes to HDFS | Metastore Thrift `:9083` | — | Shared catalog | Hive catalog backend | Metastore tables | JDBC backend `:5432` | Container (cAdvisor) |
 | **Kyuubi `1.12.0`** | Launches YARN engines | `spark-submit` (`3.5.5`) | Reads HMS config | — | Iceberg SQL via Spark | Delta SQL via Spark | Indirect via HMS | Native `:10019/metrics` |
-| **Iceberg `1.7.2`** | Parquet/Zstd on HDFS | Spark `3.5` (`>= 1.7.2` req.) | Hive catalog (`type=hive`) | Supported via Spark | — | Coexists in extensions* | Indirect via HMS | — |
+| **Iceberg `1.5.2`** | Parquet/Zstd on HDFS | Spark `3.5` (`_2.12`) | Hive catalog (`type=hive`) | Supported via Spark | — | Coexists in extensions* | Indirect via HMS | — |
 | **Delta `3.3.2`** | Parquet on HDFS | Spark `3.5` | Metastore tables | Supported via Spark | Coexists in extensions* | — | Indirect via HMS | — |
 | **Airflow `3.3.2`** | Worker mounts Hadoop/krb5 confs | Worker mounts Spark confs + `pyspark` | Indirect via Spark / Kyuubi | Reachable on `hadoop_network` | Via Spark / Kyuubi | Via Spark / Kyuubi | Shared `metastore:5432` (`airflow` DB) | Container (cAdvisor) |
 | **Monitoring Stack** | Scrapes RM/NM/NN/DN `/prom` | Container + YARN stats | Container stats | Scrapes `:10019/metrics` | — | — | Container stats | Grafana `11.4` + cAdvisor `0.49` |
@@ -46,7 +46,7 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 
 ### 3. Key Version Pinning Rules
 - **Java 8 is mandatory** as long as **Hive `3.1.3`** is used. Upgrading to Java 11/17 requires upgrading Hive to `4.x`.
-- **Iceberg must stay `>= 1.7.2`** for **Spark `3.5.4+`** (`3.5.5`). Using Iceberg `1.5.2` (archived in `baseimage/3rdjars/archive/`) causes executor `SIGSEGV` crashes (`exit code 134`) during multi-batch vectorized reads.
+- **Iceberg runtime compatibility:** Currently pinned to `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` in `baseimage/3rdjars/spark/` (`1.7.2` is archived in `baseimage/3rdjars/archive/` if upgrading).
 - **Scala binary version must be `2.12`** across `spark-3.5.5`, `iceberg-spark-runtime-3.5_2.12`, `delta-spark_2.12`, and `spark-connect_2.12`.
 - **PySpark version in Airflow must match Spark:** `pyspark==3.5.5` in `baseimage/requirements.txt` is pinned to `SPARK_VERSION` (`3.5.5`) so `airflow-worker` submits compatible jobs to the cluster.
 - **HDFS JAR sync after changing Spark JARs:** `entrypoint_local.sh` / `entrypoint_cluster.sh` sync `/opt/spark/jars/*.jar` to HDFS `/spark/jars/` by comparing file **counts**. If you replace a JAR 1-for-1 (same count), clear `/spark/jars/*.jar` in HDFS before restarting so the updated JAR is uploaded.
