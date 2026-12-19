@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BigData Cluster — UI Portal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23818cf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Cpath d='M16 5L26 10.75V21.25L16 27L6 21.25V10.75L16 5Z' fill='none' stroke='url(%23g)' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elevated: rgba(15, 23, 42, 0.72);
+      --bg-card: rgba(17, 25, 45, 0.78);
+      --bg-card-hover: rgba(24, 35, 62, 0.92);
+      --bg-chip: rgba(148, 163, 184, 0.1);
+      --bg-input: rgba(15, 23, 42, 0.85);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-hover: rgba(96, 165, 250, 0.42);
+      --text: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --shadow-card: 0 8px 28px -12px rgba(2, 6, 23, 0.75);
+      --shadow-hover: 0 18px 36px -14px rgba(2, 6, 23, 0.9), 0 0 0 1px rgba(56, 189, 248, 0.22);
+      --glow-1: rgba(56, 189, 248, 0.14);
+      --glow-2: rgba(129, 140, 248, 0.12);
+      --glow-3: rgba(16, 185, 129, 0.08);
+      --cat-hadoop: #f59e0b;
+      --cat-hadoop-bg: rgba(245, 158, 11, 0.13);
+      --cat-workers: #14b8a6;
+      --cat-workers-bg: rgba(20, 184, 166, 0.13);
+      --cat-airflow: #10b981;
+      --cat-airflow-bg: rgba(16, 185, 129, 0.13);
+      --cat-monitoring: #818cf8;
+      --cat-monitoring-bg: rgba(129, 140, 248, 0.14);
+      --cat-tcp: #38bdf8;
+      --cat-tcp-bg: rgba(56, 189, 248, 0.13);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f7fb;
+      --bg-elevated: rgba(255, 255, 255, 0.85);
+      --bg-card: rgba(255, 255, 255, 0.92);
+      --bg-card-hover: #ffffff;
+      --bg-chip: rgba(15, 23, 42, 0.055);
+      --bg-input: rgba(255, 255, 255, 0.95);
+      --border: rgba(15, 23, 42, 0.09);
+      --border-hover: rgba(37, 99, 235, 0.38);
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --shadow-card: 0 4px 20px -8px rgba(15, 23, 42, 0.08);
+      --shadow-hover: 0 14px 30px -12px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(37, 99, 235, 0.18);
+      --glow-1: rgba(56, 189, 248, 0.16);
+      --glow-2: rgba(99, 102, 241, 0.12);
+      --glow-3: rgba(16, 185, 129, 0.09);
+      --cat-hadoop: #d97706;
+      --cat-hadoop-bg: rgba(245, 158, 11, 0.12);
+      --cat-workers: #0d9488;
+      --cat-workers-bg: rgba(20, 184, 166, 0.12);
+      --cat-airflow: #059669;
+      --cat-airflow-bg: rgba(16, 185, 129, 0.12);
+      --cat-monitoring: #4f46e5;
+      --cat-monitoring-bg: rgba(99, 102, 241, 0.12);
+      --cat-tcp: #0284c7;
+      --cat-tcp-bg: rgba(2, 132, 199, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: var(--sans);
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body {
+      background-image:
+        radial-gradient(900px 460px at 12% -10%, var(--glow-1), transparent 60%),
+        radial-gradient(760px 420px at 88% -5%, var(--glow-2), transparent 60%),
+        radial-gradient(640px 420px at 50% 105%, var(--glow-3), transparent 65%);
+      background-attachment: fixed;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    /* Header */
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 24px 26px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(129, 140, 248, 0.22));
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      border: 1px solid var(--border);
+      background: var(--bg-chip);
+      color: var(--text-secondary);
+    }
+
+    .badge-stack {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: var(--accent);
+    }
+
+    .badge-tailscale {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.3);
+      color: #34d399;
+    }
+
+    [data-theme="light"] .badge-tailscale {
+      color: #059669;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+    }
+
+    .host-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      background: var(--bg-chip);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .host-pill:hover {
+      border-color: var(--border-hover);
+      background: var(--accent-soft);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 280px;
+      justify-content: flex-end;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 320px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 9px 38px 9px 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-family: var(--sans);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input::placeholder { color: var(--text-muted); }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .kbd {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      background: var(--bg-chip);
+      pointer-events: none;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      color: var(--text);
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+    }
+
+    /* Filter Pills */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .pill:hover {
+      border-color: var(--border-hover);
+      color: var(--text);
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pill-count {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-chip);
+      color: inherit;
+    }
+
+    .summary-text {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Sections */
+    .section {
+      margin-bottom: 30px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 650;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .section-line {
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Grid & Cards */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 18px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+
+    .card-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .cat-hadoop .card-icon { background: var(--cat-hadoop-bg); color: var(--cat-hadoop); border-color: rgba(245, 158, 11, 0.22); }
+    .cat-workers .card-icon { background: var(--cat-workers-bg); color: var(--cat-workers); border-color: rgba(20, 184, 166, 0.22); }
+    .cat-airflow .card-icon { background: var(--cat-airflow-bg); color: var(--cat-airflow); border-color: rgba(16, 185, 129, 0.22); }
+    .cat-monitoring .card-icon { background: var(--cat-monitoring-bg); color: var(--cat-monitoring); border-color: rgba(129, 140, 248, 0.24); }
+    .cat-tcp .card-icon { background: var(--cat-tcp-bg); color: var(--cat-tcp); border-color: rgba(56, 189, 248, 0.24); }
+
+    .card-title-wrap { min-width: 0; }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-desc {
+      margin: 3px 0 0;
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mini-btn:hover {
+      color: var(--text);
+      background: var(--bg-chip);
+      border-color: var(--border);
+    }
+
+    .card-arrow {
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .card:hover .card-arrow {
+      transform: translate(2px, -2px);
+      color: var(--accent);
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+    }
+
+    .card-url {
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tag {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-chip);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      font-family: var(--mono);
+    }
+
+    .tag-hint {
+      color: var(--text-muted);
+    }
+
+    /* TCP Endpoints */
+    .tcp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .tcp-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    .tcp-card:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .tcp-info { min-width: 0; }
+
+    .tcp-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .tcp-endpoint {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 56px 20px;
+      border-radius: var(--radius-lg);
+      border: 1px dashed var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+
+    .empty h3 { margin: 0 0 6px; color: var(--text); font-size: 1rem; }
+    .empty p { margin: 0; font-size: 0.86rem; }
+
+    /* Footer */
+    .footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 12px 30px rgba(2, 6, 23, 0.45);
+      font-size: 0.83rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    [data-theme="light"] .toast {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 20px 14px 48px; }
+      .hero { padding: 18px; }
+      .controls { width: 100%; }
+      .search-box { max-width: none; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="url(#brandGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#818cf8" />
+              </linearGradient>
+            </defs>
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2" />
+            <polyline points="3.3 7 12 12 20.7 7" />
+            <line x1="12" y1="22" x2="12" y2="12" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">
+            <span>BigData Cluster</span>
+            <span id="stackBadge" class="badge badge-stack">Local Stack</span>
+            <span id="accessBadge" class="badge">HTTPS</span>
+          </h1>
+          <div class="brand-meta">
+            <span>Reverse-proxied via Nginx</span>
+            <span>&middot;</span>
+            <button id="hostPill" class="host-pill" type="button" title="Copy host">
+              <span id="hostText">localhost</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Filter services, ports, containers..." autocomplete="off" />
+          <span class="kbd">/</span>
+        </div>
+        <button id="themeToggle" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme"></button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div id="filterPills" class="filter-pills"></div>
+      <div id="summaryText" class="summary-text"></div>
+    </div>
+
+    <main id="portalContent"></main>
+
+    <footer class="footer">
+      <span>HTTPS TLS Termination &middot; HTTP/2 Enabled &middot; Docker Embedded DNS</span>
+      <span id="footerHint">Press / to search &middot; Click any copy icon to copy URL</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const ICONS = {
+      hdfs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>',
+      yarn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>',
+      worker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>',
+      spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+      gateway: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8Z"/></svg>',
+      airflow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>',
+      flower: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2a3 3 0 0 0 0 6 3 3 0 0 0 0-6zM12 16a3 3 0 0 0 0 6 3 3 0 0 0 0-6zM2 12a3 3 0 0 0 6 0 3 3 0 0 0-6 0zM16 12a3 3 0 0 0 6 0 3 3 0 0 0-6 0z"/></svg>',
+      grafana: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
+      prometheus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
+      cadvisor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+      copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
+      sun: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+      moon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+    };
+
+    const CATALOGS = {
+      local: {
+        label: 'Local Stack',
+        sections: [
+          {
+            id: 'hadoop',
+            title: 'Hadoop & Kyuubi',
+            color: 'var(--cat-hadoop)',
+            cls: 'cat-hadoop',
+            items: [
+              { name: 'HDFS NameNode', desc: 'Distributed filesystem overview, blocks & browsing', subdomain: 'hdfs.master', port: 9870, upstream: 'master:9870', icon: 'hdfs', hint: '/prom' },
+              { name: 'YARN ResourceManager', desc: 'Cluster applications, queues & scheduler UI', subdomain: 'yarn.master', port: 8088, upstream: 'master:8088', icon: 'yarn', hint: '/prom' },
+              { name: 'HDFS DataNode', desc: 'Local worker storage volumes & block pool stats', subdomain: 'dn.worker', port: 9864, upstream: 'worker:9864', icon: 'worker', hint: '/prom' },
+              { name: 'YARN NodeManager', desc: 'Running containers, logs & node resource usage', subdomain: 'nm.worker', port: 8042, upstream: 'worker:8042', icon: 'worker', hint: '/prom' },
+              { name: 'Kyuubi REST API', desc: 'Spark SQL gateway REST endpoint & sessions', subdomain: 'gateway', port: 10099, upstream: 'gateway:10099', icon: 'gateway', hint: 'REST' }
+            ]
+          },
+          {
+            id: 'airflow',
+            title: 'Airflow 3 Orchestration',
+            color: 'var(--cat-airflow)',
+            cls: 'cat-airflow',
+            items: [
+              { name: 'Airflow UI & API', desc: 'DAG orchestration, runs & Execution API', subdomain: 'airflow-apiserver', port: 8080, upstream: 'airflow-apiserver:8080', icon: 'airflow', hint: 'SimpleAuth' },
+              { name: 'Celery Flower', desc: 'Real-time Celery worker & task queue monitor', subdomain: 'airflow-flower', port: 5555, upstream: 'airflow-flower:5555', icon: 'flower', hint: 'Celery' }
+            ]
+          },
+          {
+            id: 'monitoring',
+            title: 'Monitoring & Observability',
+            color: 'var(--cat-monitoring)',
+            cls: 'cat-monitoring',
+            items: [
+              { name: 'Grafana Dashboards', desc: 'Pre-provisioned YARN, HDFS, Gateway & Docker views', subdomain: 'grafana', port: 3000, upstream: 'grafana:3000', icon: 'grafana', hint: 'admin/admin' },
+              { name: 'Prometheus', desc: 'Metrics explorer, PromQL & scrape targets', subdomain: 'prometheus', port: 9090, upstream: 'prometheus:9090', icon: 'prometheus', hint: '/targets' },
+              { name: 'cAdvisor', desc: 'Live Docker container CPU, memory & I/O telemetry', subdomain: 'cadvisor', port: 8081, upstream: 'cadvisor:8080', icon: 'cadvisor', hint: 'Docker' }
+            ]
+          }
+        ]
+      },
+      cluster: {
+        label: 'Cluster Stack',
+        sections: [
+          {
+            id: 'hadoop',
+            title: 'Hadoop, Spark & Kyuubi',
+            color: 'var(--cat-hadoop)',
+            cls: 'cat-hadoop',
+            items: [
+              { name: 'HDFS NameNode', desc: 'Distributed filesystem overview, blocks & browsing', subdomain: 'namenode', port: 9870, upstream: 'namenode:9870', icon: 'hdfs', hint: '/prom' },
+              { name: 'YARN ResourceManager', desc: 'Cluster applications, queues & scheduler UI', subdomain: 'resourcemanager', port: 8088, upstream: 'resourcemanager:8088', icon: 'yarn', hint: '/prom' },
+              { name: 'Spark History Server', desc: 'Completed Spark jobs, stages, SQL plans & executors', subdomain: 'spark.historyserver', port: 18080, upstream: 'historyserver:18080', icon: 'spark', hint: 'Spark 3.5' },
+              { name: 'MapReduce History', desc: 'Archived MapReduce job counters & task logs', subdomain: 'mr.historyserver', port: 19888, upstream: 'historyserver:19888', icon: 'history', hint: 'MR' },
+              { name: 'Kyuubi REST API', desc: 'Spark SQL gateway REST endpoint & sessions', subdomain: 'sparkgateway', port: 10099, upstream: 'sparkgateway:10099', icon: 'gateway', hint: 'REST' }
+            ]
+          },
+          {
+            id: 'workers',
+            title: 'Worker Nodes (1–3)',
+            color: 'var(--cat-workers)',
+            cls: 'cat-workers',
+            items: [
+              { name: 'Worker 1 — DataNode', desc: 'HDFS storage volumes & block telemetry', subdomain: 'dn.worker1', port: 9864, upstream: 'worker1:9864', icon: 'worker', hint: 'W1 DN' },
+              { name: 'Worker 1 — NodeManager', desc: 'YARN containers & executor logs', subdomain: 'nm.worker1', port: 8042, upstream: 'worker1:8042', icon: 'worker', hint: 'W1 NM' },
+              { name: 'Worker 2 — DataNode', desc: 'HDFS storage volumes & block telemetry', subdomain: 'dn.worker2', port: 9865, upstream: 'worker2:9864', icon: 'worker', hint: 'W2 DN' },
+              { name: 'Worker 2 — NodeManager', desc: 'YARN containers & executor logs', subdomain: 'nm.worker2', port: 8043, upstream: 'worker2:8042', icon: 'worker', hint: 'W2 NM' },
+              { name: 'Worker 3 — DataNode', desc: 'HDFS storage volumes & block telemetry', subdomain: 'dn.worker3', port: 9866, upstream: 'worker3:9864', icon: 'worker', hint: 'W3 DN' },
+              { name: 'Worker 3 — NodeManager', desc: 'YARN containers & executor logs', subdomain: 'nm.worker3', port: 8044, upstream: 'worker3:8042', icon: 'worker', hint: 'W3 NM' }
+            ]
+          },
+          {
+            id: 'monitoring',
+            title: 'Monitoring & Observability',
+            color: 'var(--cat-monitoring)',
+            cls: 'cat-monitoring',
+            items: [
+              { name: 'Grafana Dashboards', desc: 'Pre-provisioned YARN, HDFS, Gateway & Docker views', subdomain: 'grafana', port: 3000, upstream: 'grafana:3000', icon: 'grafana', hint: 'admin/admin' },
+              { name: 'Prometheus', desc: 'Metrics explorer, PromQL & scrape targets', subdomain: 'prometheus', port: 9090, upstream: 'prometheus:9090', icon: 'prometheus', hint: '/targets' },
+              { name: 'cAdvisor', desc: 'Live Docker container CPU, memory & I/O telemetry', subdomain: 'cadvisor', port: 8081, upstream: 'cadvisor:8080', icon: 'cadvisor', hint: 'Docker' }
+            ]
+          }
+        ]
+      }
+    };
+
+    const TCP_ENDPOINTS = [
+      { name: 'Kyuubi Thrift (JDBC)', format: h => `jdbc:hive2://${h}:10009/default` },
+      { name: 'Spark Connect', format: h => `sc://${h}:15002` },
+      { name: 'Spark Thrift Server', format: h => `${h}:10000` },
+      { name: 'PostgreSQL Metastore', format: h => `${h}:5432` }
+    ];
+
+    let state = {
+      stack: 'local',
+      access: 'localhost',
+      host: window.location.hostname || 'localhost',
+      category: 'all',
+      query: ''
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`Copied ${label || text}`);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`Copied ${label || text}`);
+      }
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('bigdata-portal-theme', theme);
+      const btn = document.getElementById('themeToggle');
+      btn.innerHTML = theme === 'dark' ? ICONS.sun : ICONS.moon;
+      btn.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    }
+
+    function buildServiceUrl(item) {
+      if (state.access === 'tailscale') {
+        return {
+          href: `https://${state.host}:${item.port}`,
+          display: `${state.host}:${item.port}`
+        };
+      }
+      return {
+        href: `https://${item.subdomain}.localhost`,
+        display: `${item.subdomain}.localhost`
+      };
+    }
+
+    function renderFilters(catalog) {
+      const wrap = document.getElementById('filterPills');
+      const total = catalog.sections.reduce((acc, s) => acc + s.items.length, 0);
+      const pills = [
+        { id: 'all', label: 'All Services', count: total },
+        ...catalog.sections.map(s => ({ id: s.id, label: s.title, count: s.items.length }))
+      ];
+
+      wrap.innerHTML = pills.map(p => `
+        <button type="button" class="pill ${state.category === p.id ? 'active' : ''}" data-cat="${p.id}">
+          <span>${p.label}</span>
+          <span class="pill-count">${p.count}</span>
+        </button>
+      `).join('');
+
+      wrap.querySelectorAll('.pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.category = btn.dataset.cat;
+          render();
+        });
+      });
+    }
+
+    function render() {
+      const catalog = CATALOGS[state.stack] || CATALOGS.local;
+      document.title = `BigData Cluster — ${catalog.label} Portal`;
+
+      document.getElementById('stackBadge').textContent = catalog.label;
+      const accessBadge = document.getElementById('accessBadge');
+      if (state.access === 'tailscale') {
+        accessBadge.className = 'badge badge-tailscale';
+        accessBadge.innerHTML = '<span class="pulse-dot"></span>Tailscale MagicDNS';
+      } else {
+        accessBadge.className = 'badge';
+        accessBadge.textContent = 'Local HTTPS (*.localhost)';
+      }
+
+      const displayHost = state.access === 'tailscale' ? state.host : '*.localhost';
+      document.getElementById('hostText').textContent = displayHost;
+
+      renderFilters(catalog);
+
+      const q = state.query.trim().toLowerCase();
+      let shownCount = 0;
+      let totalCount = 0;
+      let html = '';
+
+      for (const section of catalog.sections) {
+        totalCount += section.items.length;
+        if (state.category !== 'all' && state.category !== section.id) continue;
+
+        const filtered = section.items.filter(item => {
+          if (!q) return true;
+          const u = buildServiceUrl(item);
+          const hay = `${item.name} ${item.desc} ${item.upstream} ${item.subdomain} ${item.port} ${item.hint} ${u.display} ${section.title}`.toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (!filtered.length) continue;
+        shownCount += filtered.length;
+
+        html += `
+          <section class="section ${section.cls}">
+            <div class="section-header">
+              <span class="section-dot" style="background:${section.color}"></span>
+              <h2 class="section-title">${section.title}</h2>
+              <span class="section-line"></span>
+            </div>
+            <div class="grid">
+              ${filtered.map(item => {
+                const u = buildServiceUrl(item);
+                return `
+                  <a class="card" href="${u.href}" target="_blank" rel="noopener noreferrer">
+                    <div class="card-top">
+                      <div class="card-identity">
+                        <div class="card-icon">${ICONS[item.icon] || ICONS.worker}</div>
+                        <div class="card-title-wrap">
+                          <h3 class="card-title">${item.name}</h3>
+                          <p class="card-desc">${item.desc}</p>
+                        </div>
+                      </div>
+                      <div class="card-actions">
+                        <button type="button" class="mini-btn copy-btn" data-copy="${u.href}" title="Copy URL" aria-label="Copy ${item.name} URL">
+                          ${ICONS.copy}
+                        </button>
+                        <span class="card-arrow" aria-hidden="true">${ICONS.arrow}</span>
+                      </div>
+                    </div>
+                    <div class="card-footer">
+                      <span class="card-url" title="${u.href}">${u.display}</span>
+                      <span class="card-meta">
+                        ${item.hint ? `<span class="tag tag-hint">${item.hint}</span>` : ''}
+                        <span class="tag">${item.upstream}</span>
+                      </span>
+                    </div>
+                  </a>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }
+
+      if (!shownCount) {
+        html = `
+          <div class="empty">
+            <h3>No matching services</h3>
+            <p>Try clearing your search or switching category filters.</p>
+          </div>
+        `;
+      }
+
+      const tcpHost = state.access === 'tailscale' ? state.host : 'localhost';
+      const filteredTcp = TCP_ENDPOINTS.filter(ep => {
+        if (state.category !== 'all' && !q) return false;
+        if (!q) return true;
+        return `${ep.name} ${ep.format(tcpHost)} tcp jdbc spark postgres`.toLowerCase().includes(q);
+      });
+
+      if (filteredTcp.length) {
+        html += `
+          <section class="section cat-tcp">
+            <div class="section-header">
+              <span class="section-dot" style="background:var(--cat-tcp)"></span>
+              <h2 class="section-title">Direct TCP Endpoints</h2>
+              <span class="section-line"></span>
+            </div>
+            <div class="tcp-grid">
+              ${filteredTcp.map(ep => {
+                const val = ep.format(tcpHost);
+                return `
+                  <div class="tcp-card" role="button" tabindex="0" data-copy="${val}" title="Click to copy">
+                    <div class="tcp-info">
+                      <div class="tcp-name">${ep.name}</div>
+                      <div class="tcp-endpoint">${val}</div>
+                    </div>
+                    <span class="mini-btn" aria-hidden="true">${ICONS.copy}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }
+
+      const main = document.getElementById('portalContent');
+      main.innerHTML = html;
+
+      document.getElementById('summaryText').textContent =
+        shownCount === totalCount ? `${totalCount} Web UIs` : `Showing ${shownCount} of ${totalCount} Web UIs`;
+
+      main.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          copyText(btn.dataset.copy, btn.dataset.copy);
+        });
+      });
+
+      main.querySelectorAll('.tcp-card').forEach(card => {
+        const handler = () => copyText(card.dataset.copy, card.dataset.copy);
+        card.addEventListener('click', handler);
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handler();
+          }
+        });
+      });
+    }
+
+    async function init() {
+      const savedTheme = localStorage.getItem('bigdata-portal-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'dark'));
+
+      try {
+        const res = await fetch('/portal-config.json', { cache: 'no-store' });
+        if (res.ok) {
+          const cfg = await res.json();
+          if (cfg.stack && CATALOGS[cfg.stack]) state.stack = cfg.stack;
+          if (cfg.access === 'tailscale' || cfg.access === 'localhost') state.access = cfg.access;
+          if (cfg.access === 'tailscale') {
+            state.host = (cfg.host && cfg.host !== 'tailscale.invalid') ? cfg.host : (window.location.hostname || 'localhost');
+          } else {
+            state.host = 'localhost';
+          }
+        }
+      } catch {
+        const host = window.location.hostname || 'localhost';
+        if (host.endsWith('.ts.net')) {
+          state.access = 'tailscale';
+          state.host = host;
+        }
+      }
+
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      });
+
+      document.getElementById('hostPill').addEventListener('click', () => {
+        const target = state.access === 'tailscale' ? `https://${state.host}` : 'https://localhost';
+        copyText(target, target);
+      });
+
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', e => {
+        state.query = e.target.value;
+        render();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+          searchInput.value = '';
+          state.query = '';
+          searchInput.blur();
+          render();
+        }
+      });
+
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
