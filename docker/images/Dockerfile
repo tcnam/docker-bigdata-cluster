@@ -13,10 +13,10 @@ ARG PYTHON_VERSION
 RUN microdnf install -y tar gzip
 
 # Copy your local source files
-COPY baseimage/files/ /opt/
-COPY baseimage/3rdjars/ /opt/3rdjars/
-COPY baseimage/krb5/ /opt/krb5/
-COPY baseimage/requirements.txt /opt/airflow/requirements.txt
+COPY files/ /opt/
+COPY 3rdjars/ /opt/3rdjars/
+COPY krb5/ /opt/krb5/
+COPY requirements.txt /opt/airflow/requirements.txt
 
 # Extract and move to generic paths in one layer
 RUN tar -xvzf /opt/hadoop-${HADOOP_VERSION}.tar.gz -C /opt && \

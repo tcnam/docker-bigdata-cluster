@@ -21,7 +21,10 @@ run = '''
   ".\\services\\cluster\\sparkgateway",
   ".\\services\\cluster\\krb5kdc",
   ".\\services\\cluster\\prometheus",
-  ".\\services\\cluster\\grafana"
+  ".\\services\\cluster\\grafana",
+  ".\\services\\cluster\\nginx\\logs",
+  ".\\services\\cluster\\nginx\\html",
+  ".\\services\\cluster\\nginx\\cache"
 ] %}
 mkdir {{ dirs | join(" ") }}
 {% else %}
@@ -37,7 +40,10 @@ mkdir {{ dirs | join(" ") }}
   "./services/cluster/sparkgateway",
   "./services/cluster/krb5kdc",
   "./services/cluster/prometheus",
-  "./services/cluster/grafana"
+  "./services/cluster/grafana",
+  "./services/cluster/nginx/logs",
+  "./services/cluster/nginx/html",
+  "./services/cluster/nginx/cache"
 ] %}
 mkdir -p {{ dirs | join(" ") }}
 {% endif %}
@@ -59,7 +65,8 @@ run = '''
   ".\\services\\cluster\\sparkgateway",
   ".\\services\\cluster\\krb5kdc",
   ".\\services\\cluster\\prometheus",
-  ".\\services\\cluster\\grafana"
+  ".\\services\\cluster\\grafana",
+  ".\\services\\cluster\\nginx"
 ] %}
 rmdir /S /Q {{ dirs | join(" ") }}
 {% else %}
@@ -75,7 +82,8 @@ rmdir /S /Q {{ dirs | join(" ") }}
   "./services/cluster/sparkgateway",
   "./services/cluster/krb5kdc",
   "./services/cluster/prometheus",
-  "./services/cluster/grafana"
+  "./services/cluster/grafana",
+  "./services/cluster/nginx"
 ] %}
 rm -rf {{ dirs | join(" ") }}
 {% endif %}
@@ -94,7 +102,10 @@ mkdir \
   .\\services\\local\\airflow_share\\dags \
   .\\services\\local\\airflow_share\\plugins \
   .\\services\\local\\prometheus \
-  .\\services\\local\\grafana
+  .\\services\\local\\grafana \
+  .\\services\\local\\nginx\\logs \
+  .\\services\\local\\nginx\\html \
+  .\\services\\local\\nginx\\cache
 {% else %}
 mkdir -p \
   ./services/local/master \
@@ -105,7 +116,10 @@ mkdir -p \
   ./services/local/airflow_share/dags \
   ./services/local/airflow_share/plugins \
   ./services/local/prometheus \
-  ./services/local/grafana
+  ./services/local/grafana \
+  ./services/local/nginx/logs \
+  ./services/local/nginx/html \
+  ./services/local/nginx/cache
 {% endif %}
 '''
 
@@ -122,7 +136,8 @@ rmdir /S /Q \
   .\\services\\local\\airflow_share\\dags \
   .\\services\\local\\airflow_share\\plugins \
   .\\services\\local\\prometheus \
-  .\\services\\local\\grafana
+  .\\services\\local\\grafana \
+  .\\services\\local\\nginx
 {% else %}
 rm -rf \
   ./services/local/master \
@@ -133,7 +148,8 @@ rm -rf \
   ./services/local/airflow_share/dags \
   ./services/local/airflow_share/plugins \
   ./services/local/prometheus \
-  ./services/local/grafana
+  ./services/local/grafana \
+  ./services/local/nginx
 {% endif %}
 '''
 
@@ -153,6 +169,23 @@ keytool -genkeypair \
     -dname "CN=hive.local, OU=Data, O=MyOrg, L=HCM, ST=VN, C=VN"
 """
 
+[tasks.gen_ssl]
+description = "Generate local TLS certificate for Nginx (*.localhost)"
+run = '''
+mkdir -p ./conf/nginx/certs
+if command -v mkcert >/dev/null 2>&1; then
+  mkcert -cert-file ./conf/nginx/certs/server.crt -key-file ./conf/nginx/certs/server.key \
+    localhost "*.localhost" "*.master.localhost" "*.worker.localhost" \
+    "*.worker1.localhost" "*.worker2.localhost" "*.worker3.localhost" "*.historyserver.localhost" 127.0.0.1
+else
+  openssl req -x509 -nodes -days 825 -newkey rsa:2048 \
+    -keyout ./conf/nginx/certs/server.key \
+    -out ./conf/nginx/certs/server.crt \
+    -subj "/CN=localhost/O=BigDataLocal" \
+    -addext "subjectAltName=DNS:localhost,DNS:*.localhost,DNS:*.master.localhost,DNS:*.worker.localhost,DNS:*.worker1.localhost,DNS:*.worker2.localhost,DNS:*.worker3.localhost,DNS:*.historyserver.localhost,IP:127.0.0.1"
+fi
+'''
+
 # Docker commannds
 
 [tasks."docker:rebuild"]
@@ -161,7 +194,7 @@ run = '''
 docker image rm {{ env.hadoop_base_image }} || true
 
 docker buildx build \
-  --file ./baseimage/Dockerfile \
+  --file ./docker/images/Dockerfile \
   --no-cache \
   --platform {{ env.DOCKER_PLATFORM }} \
   --build-arg ARCHITECTURE={{ env.IMAGE_ARCH }} \
@@ -173,7 +206,7 @@ docker buildx build \
   --build-arg JAVA_VERSION={{ env.JAVA_VERSION }} \
   --build-arg PYTHON_VERSION={{ env.PYTHON_VERSION }} \
   -t {{ env.hadoop_base_image }} \
-  .
+  ./docker/images
 
 docker system prune -f
 '''
@@ -185,11 +218,11 @@ run = "docker push --platform {{ env.DOCKER_PLATFORM }} {{ env.hadoop_base_image
 
 [tasks."docker:start_cluster"]
 description = "Start the Hadoop cluster"
-run = "docker compose -f docker-compose-cluster.yml -p cluster up"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up"
 
 [tasks."docker:start_cluster_d"]
 description = "Start the Hadoop cluster in detached mode"
-run = "docker compose -f docker-compose-cluster.yml -p cluster up -d"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d"
 
 [tasks."docker:stop_cluster"]
 description = "Stop the Hadoop cluster and remove volumes"
@@ -197,7 +230,7 @@ run = "docker compose -p cluster down -v"
 
 [tasks."docker:start_local"]
 description = "Start the local container"
-run = "docker compose -f docker-compose-local.yml -p local up"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up"
 
 [tasks."docker:stop_local"]
 description = "Stop the local container and remove volumes"
@@ -205,23 +238,35 @@ run = "docker compose -p local down -v"
 
 [tasks."docker:start_monitoring"]
 description = "Start only the monitoring services on the local stack"
-run = "MONITORING_ENV=local PROMETHEUS_CONFIG=./conf/monitoring/prometheus-local.yml docker compose -f docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
+run = "MONITORING_ENV=local PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-local.yml docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
 
 [tasks."docker:start_monitoring_cluster"]
 description = "Start monitoring stack (cAdvisor, Prometheus, Grafana) on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=./conf/monitoring/prometheus-cluster.yml docker compose -f docker-compose-cluster.yml -f docker-compose-monitoring.yml -p cluster up -d cadvisor prometheus grafana"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -f docker/compose/docker-compose-monitoring.yml -p cluster up -d cadvisor prometheus grafana"
 
 [tasks."docker:stop_monitoring"]
 description = "Stop only the monitoring services on the local stack"
-run = "docker compose -f docker-compose-local.yml -p local stop cadvisor prometheus grafana"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop cadvisor prometheus grafana"
 
 [tasks."docker:start_airflow"]
 description = "Start only the Airflow services (plus metastore & redis) on the local stack"
-run = "docker compose -f docker-compose-local.yml -p local up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
 
 [tasks."docker:stop_airflow"]
 description = "Stop only the Airflow services on the local stack"
-run = "docker compose -f docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."docker:start_nginx"]
+description = "Start only the Nginx reverse proxy on the local stack"
+run = "NGINX_ENV=local NGINX_CONFIG=../../conf/nginx/nginx-local.conf docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d nginx"
+
+[tasks."docker:start_nginx_cluster"]
+description = "Start the Nginx reverse proxy on the cluster stack"
+run = "NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -f docker/compose/docker-compose-nginx.yml -p cluster up -d nginx"
+
+[tasks."docker:stop_nginx"]
+description = "Stop only the Nginx reverse proxy on the local stack"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop nginx"
 
 [tasks.storage_usage_info]
 description = "Show storage usgae on wsl"

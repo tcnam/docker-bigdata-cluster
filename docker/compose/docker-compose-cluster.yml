@@ -8,18 +8,17 @@ services:
       - namenode:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
-    ports:
-      - "9870:9870" # hdfs WebUI
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+    # ports:
+    #   - "9870:9870" # hdfs WebUI
     deploy:
       resources:
         limits:
           memory: ${namenode_memory}
     entrypoint: ["/entrypoint_cluster.sh", "namenode"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_namenode_ip}
+      - hadoop_network
   
   resourcemanager:
     image: ${hadoop_base_image}
@@ -30,18 +29,17 @@ services:
       - resourcemanager:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
-    ports:
-      - "8088:8088" #Resource Manager WebUI
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+    # ports:
+    #   - "8088:8088" # Resource Manager WebUI
     deploy:
       resources:
         limits:
           memory: ${resourcemanager_memory}
     entrypoint: ["/entrypoint_cluster.sh", "resourcemanager"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_resourcemanager_ip}
+      - hadoop_network
 
   secondarynamenode:
     image: ${hadoop_base_image}
@@ -52,8 +50,8 @@ services:
       - secondarynamenode:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     # ports:
     #   - "50090:50090" #secondary namenode metadata service
     deploy:
@@ -62,8 +60,7 @@ services:
           memory: ${secondarynamenode_memory}
     entrypoint: ["/entrypoint_cluster.sh", "secondarynamenode"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_secondarynamenode_ip}
+      - hadoop_network
 
   worker1:
     image: ${hadoop_base_image}
@@ -74,11 +71,11 @@ services:
       - worker1:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
-    ports:
-      - "9864:9864"   # DataNode UI (Worker 1)
-      - "8042:8042"   # NodeManager UI (Worker 1)
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+    # ports:
+    #   - "9864:9864"   # DataNode UI (Worker 1)
+    #   - "8042:8042"   # NodeManager UI (Worker 1)
     depends_on:
       - namenode
       - resourcemanager
@@ -89,8 +86,7 @@ services:
           memory: ${worker_memory}
     entrypoint: ["/entrypoint_cluster.sh", "worker"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_worker1_ip}
+      - hadoop_network
 
   worker2:
     image: ${hadoop_base_image}
@@ -101,11 +97,11 @@ services:
       - worker2:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
-    ports:
-      - "9865:9864"   # DataNode UI (Worker 2) mapped to host 9865
-      - "8043:8042"   # NodeManager UI (Worker 2) mapped to host 8043
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+    # ports:
+    #   - "9865:9864"   # DataNode UI (Worker 2) mapped to host 9865
+    #   - "8043:8042"   # NodeManager UI (Worker 2) mapped to host 8043
     depends_on:
       - namenode
       - resourcemanager
@@ -116,8 +112,7 @@ services:
           memory: ${worker_memory}
     entrypoint: ["/entrypoint_cluster.sh", "worker"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_worker2_ip}
+      - hadoop_network
 
   worker3:
     image: ${hadoop_base_image}
@@ -128,11 +123,11 @@ services:
       - worker3:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
-    ports:
-      - "9866:9864"   # DataNode UI (Worker 3) mapped to host 9866
-      - "8044:8042"   # NodeManager UI (Worker 3) mapped to host 8044
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+    # ports:
+    #   - "9866:9864"   # DataNode UI (Worker 3) mapped to host 9866
+    #   - "8044:8042"   # NodeManager UI (Worker 3) mapped to host 8044
     depends_on:
       - namenode
       - resourcemanager
@@ -143,23 +138,22 @@ services:
           memory: ${worker_memory}
     entrypoint: ["/entrypoint_cluster.sh", "worker"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_worker3_ip}
+      - hadoop_network
   
   historyserver:
     image: ${hadoop_base_image}
     container_name: historyserver
     hostname: historyserver
     user: root
-    ports:
-      - "18080:18080" #Spark History Server UI
-      - "19888:19888" #Mapreduce History Server UI
+    # ports:
+    #   - "18080:18080" # Spark History Server UI
+    #   - "19888:19888" # MapReduce History Server UI
     volumes:
       - historyserver:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     depends_on:
       - namenode
       - secondarynamenode
@@ -173,8 +167,7 @@ services:
           memory: ${historyserver_memory}
     entrypoint: ["/entrypoint_cluster.sh", "historyserver"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_historyserver_ip}
+      - hadoop_network
 
   metastore:
     image: ${POSTGRES_VERSION}
@@ -192,8 +185,7 @@ services:
         limits:
           memory: ${metastore_memory}
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_metastore_ip}
+      - hadoop_network
 
   sparkgateway:
     image: ${hadoop_base_image}
@@ -206,8 +198,8 @@ services:
       - config_spark:/opt/spark/conf
       - config_hive:/opt/hive/conf
       - config_kyuubi:/opt/kyuubi/conf
-      - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+      - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
     depends_on:
       - namenode
       - secondarynamenode
@@ -222,16 +214,15 @@ services:
       - "10000:10000"
       - "10002:10002"
       - "10009:10009"
-      - "10099:10099"
-      - "10019:10019" # KYUUBI Prometheus Metrics
+      # - "10099:10099" # KYUUBI REST (proxied via Nginx)
+      # - "10019:10019" # KYUUBI Prometheus Metrics (internal)
     deploy:
       resources:
         limits:
           memory: ${sparkgateway_memory}
     command: ["/entrypoint_cluster.sh", "sparkgateway"]
     networks:
-      hadoop_network:
-        ipv4_address: ${cluster_sparkgateway_ip}
+      - hadoop_network
 
   # edgenode:
   #   image: ${hadoop_base_image}
@@ -242,8 +233,8 @@ services:
   #     - config_hadoop:/opt/hadoop/etc/hadoop
   #     - config_spark:/opt/spark/conf 
   #     - workspace:/workspace    
-  #     - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
-  #     - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+  #     - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+  #     - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
   #   depends_on:
   #     - namenode
   #     - secondarynamenode
@@ -259,17 +250,16 @@ services:
   #         memory: ${edgenode_memory}
   #   command: ["/entrypoint_cluster.sh", "edgenode"]
   #   networks:
-  #     hadoop_network:
-  #       ipv4_address: ${cluster_edgenode_ip}
+  #     - hadoop_network
   # krb5kdc:
   #   image: ${hadoop_base_image}
   #   container_name: krb5kdc
   #   hostname: krb5kdc
   #   user: root
   #   volumes:
-  #     - ./conf/cluster/krb5/krb5.conf:/etc/krb5.conf
+  #     - ../../conf/cluster/krb5/krb5.conf:/etc/krb5.conf
   #     - krb5kdc:/var/kerberos
-  #     - ./setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
+  #     - ../../setup_scripts/entrypoint_cluster.sh:/entrypoint_cluster.sh
   #   # Kerberos uses Port 88 (UDP/TCP) and 749 for Admin
   #   ports:
   #     - "88:88"
@@ -280,8 +270,7 @@ services:
   #         memory: 256M
   #   entrypoint: ["/entrypoint_cluster.sh", "krb5kdc"]
   #   networks:
-  #     hadoop_network:
-  #       ipv4_address: ${cluster_krb5kdc_ip}
+  #     - hadoop_network
 
 volumes:
   namenode:
@@ -289,96 +278,93 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/namenode
+      device: ../../services/cluster/namenode
   secondarynamenode:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/secondarynamenode
+      device: ../../services/cluster/secondarynamenode
   resourcemanager:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/resourcemanager
+      device: ../../services/cluster/resourcemanager
   historyserver:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/historyserver
+      device: ../../services/cluster/historyserver
   worker1:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/worker1
+      device: ../../services/cluster/worker1
   worker2:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/worker2
+      device: ../../services/cluster/worker2
   worker3:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/worker3
+      device: ../../services/cluster/worker3
   metastore:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/metastore
+      device: ../../services/cluster/metastore
   sparkgateway:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/cluster/sparkgateway
+      device: ../../services/cluster/sparkgateway
   # krb5kdc:
   #   driver: local
   #   driver_opts:
   #     o: bind
   #     type: none
-  #     device: ./services/cluster/krb5kdc
+  #     device: ../../services/cluster/krb5kdc
   # workspace:
   #   driver: local
   #   driver_opts:
   #     o: bind
   #     type: none
-  #     device: ./edge/workspace
+  #     device: ../../edge/workspace
   config_hadoop:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/cluster/hadoop
+      device: ../../conf/cluster/hadoop
   config_spark:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/cluster/spark
+      device: ../../conf/cluster/spark
   config_hive:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/cluster/hive
+      device: ../../conf/cluster/hive
   config_kyuubi:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/cluster/kyuubi
+      device: ../../conf/cluster/kyuubi
 
 networks:
   hadoop_network:
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.20.0.0/16
+    driver: bridge
         

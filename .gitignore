@@ -1,8 +1,8 @@
-/baseimage/files/
-# /baseimage/3rdjars
+/docker/images/files/
+# /docker/images/3rdjars
 /services/
+/conf/nginx/certs/
 .DS_Store
-baseimage/.DS_Store
 Makefile
 conf/cluster/krb5/server/.k5.ATHENA.MIT.EDU
 conf/cluster/krb5/server/principal

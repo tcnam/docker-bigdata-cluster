@@ -32,29 +32,29 @@ gen_jks:
 		
 rebuild_new_image:
 	docker image rm hadoop_base:1.0
-	docker buildx build --file ./baseimage/Dockerfile --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 .
+	docker buildx build --file ./docker/images/Dockerfile --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 ./docker/images
 
 rebuild_image:
-	docker buildx build --file ./baseimage/Dockerfile --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 .
+	docker buildx build --file ./docker/images/Dockerfile --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 ./docker/images
 
 rebuild_new_image_no_cache:
 	docker image rm hadoop_base:1.0
-	docker buildx build --file ./baseimage/Dockerfile --no-cache --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 .
+	docker buildx build --file ./docker/images/Dockerfile --no-cache --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 ./docker/images
 
 rebuild_image_no_cache:
-	docker buildx build --file ./baseimage/Dockerfile --no-cache --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 .
+	docker buildx build --file ./docker/images/Dockerfile --no-cache --platform linux/amd64 --build-arg ARCHITECTURE=amd64 -t hadoop_base:1.0 ./docker/images
 
 start_cluster:
-	docker compose -f docker-compose-cluster.yml -p cluster up
+	docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up
 
 start_cluster_d:
-	docker compose -f docker-compose-cluster.yml -p cluster up -d
+	docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d
 
 stop_cluster:
 	docker compose -p cluster down -v
 
 start_client:
-	docker compose -f docker-compose-client.yml -p client up
+	docker compose --env-file .env -f docker/compose/docker-compose-client.yml -p client up
 
 stop_client:
 	docker compose -p client down -v

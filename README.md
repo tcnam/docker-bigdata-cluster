@@ -20,7 +20,7 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 | **SQL Gateway** | Apache Kyuubi | `1.12.0` | `apache-kyuubi-1.12.0-bin.tgz` | Java 8, Spark `3.5.x` | Launches Spark SQL engines on YARN (`cluster` mode by default); exposes Prometheus metrics on `:10019` |
 | **Catalog / Metastore** | Apache Hive (Metastore) | `3.1.3` | `apache-hive-3.1.3-bin.tar.gz` | Java 8 | Runs on `edgenode` (local) / `sparkgateway` (cluster) over RPC `:9083` |
 | **Metastore & Metadata DB** | PostgreSQL | `13-alpine` | `postgres:13-alpine` | Alpine Linux | Stores Hive Metastore schema (`metastore`); in local mode also shared by Airflow (`airflow` DB + Celery result backend) |
-| **Table Format** | Apache Iceberg | `1.5.2` | `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` | Spark `3.5`, Scala `2.12` | Matches Spark `3.5.x` and Scala `2.12` (`1.7.2` JAR is archived in `baseimage/3rdjars/archive/`) |
+| **Table Format** | Apache Iceberg | `1.5.2` | `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` | Spark `3.5`, Scala `2.12` | Matches Spark `3.5.x` and Scala `2.12` (`1.7.2` JAR is archived in `docker/images/3rdjars/archive/`) |
 | **Table Format** | Delta Lake | `3.3.2` | `delta-spark_2.12-3.3.2.jar` + `delta-storage-3.3.2.jar` | Spark `3.5`, Scala `2.12` | Must match Spark `3.5.x` and Scala `2.12` |
 | **Remote Spark** | Spark Connect | `3.5.5` | `spark-connect_2.12-3.5.5.jar` | Spark `3.5.5`, Scala `2.12` | Must match `SPARK_VERSION` exactly |
 | **Orchestration** | Apache Airflow | `3.3.2` | Installed in `hadoop_base` (`/opt/airflow/.venv` via `uv`) | Python `3.12`, CeleryExecutor | Uses `${hadoop_base_image}` (`namtr/hadoop_base:1.1`) with `pyspark==3.5.5`, `pyarrow`, `psycopg2`; `airflow-worker` mounts Hadoop & Spark configs |
@@ -28,6 +28,7 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 | **Monitoring** | cAdvisor | `v0.49.1` | `gcr.io/cadvisor/cadvisor:v0.49.1` | Multi-arch (`arm64`/`amd64`) | Scrapes container CPU, RAM, OOM, and network metrics across all nodes |
 | **Monitoring** | Prometheus | `v2.55.1` | `prom/prometheus:v2.55.1` | Multi-arch (`arm64`/`amd64`) | Scrapes cAdvisor, Kyuubi `:10019/metrics`, and Hadoop/YARN `/prom` |
 | **Monitoring** | Grafana | `11.4.0` | `grafana/grafana:11.4.0` | Multi-arch (`arm64`/`amd64`) | Auto-provisions Prometheus datasource & cluster overview dashboard |
+| **Reverse Proxy** | Nginx | `1.27-alpine` | `nginx:1.27-alpine` | Multi-arch (`arm64`/`amd64`) | HTTPS (`:443`, HTTP `:80` → HTTPS redirect) `*.localhost` reverse proxy & UI portal (`https://localhost`) |
 
 ### 2. Cross-Service Integration Matrix
 
@@ -46,9 +47,9 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 
 ### 3. Key Version Pinning Rules
 - **Java 8 is mandatory** as long as **Hive `3.1.3`** is used. Upgrading to Java 11/17 requires upgrading Hive to `4.x`.
-- **Iceberg runtime compatibility:** Currently pinned to `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` in `baseimage/3rdjars/spark/` (`1.7.2` is archived in `baseimage/3rdjars/archive/` if upgrading).
+- **Iceberg runtime compatibility:** Currently pinned to `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` in `docker/images/3rdjars/spark/` (`1.7.2` is archived in `docker/images/3rdjars/archive/` if upgrading).
 - **Scala binary version must be `2.12`** across `spark-3.5.5`, `iceberg-spark-runtime-3.5_2.12`, `delta-spark_2.12`, and `spark-connect_2.12`.
-- **PySpark version in Airflow must match Spark:** `pyspark==3.5.5` in `baseimage/requirements.txt` is pinned to `SPARK_VERSION` (`3.5.5`) so `airflow-worker` submits compatible jobs to the cluster.
+- **PySpark version in Airflow must match Spark:** `pyspark==3.5.5` in `docker/images/requirements.txt` is pinned to `SPARK_VERSION` (`3.5.5`) so `airflow-worker` submits compatible jobs to the cluster.
 - **HDFS JAR sync after changing Spark JARs:** `entrypoint_local.sh` / `entrypoint_cluster.sh` sync `/opt/spark/jars/*.jar` to HDFS `/spark/jars/` by comparing file **counts**. If you replace a JAR 1-for-1 (same count), clear `/spark/jars/*.jar` in HDFS before restarting so the updated JAR is uploaded.
 
 ---
@@ -59,20 +60,24 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 docker-bigdata-cluster/
 ├── .env                                # Versions, static IPs, and container memory limits
 ├── mise.toml                           # Cross-platform task runner (build, start/stop, dir setup)
-├── docker-compose-local.yml            # Single-worker local stack (includes monitoring & Airflow stacks)
-├── docker-compose-cluster.yml          # Multi-node cluster stack (3 workers + dedicated daemons)
-├── docker-compose-monitoring.yml       # cAdvisor + Prometheus + Grafana (bind-mounted to ./services/)
-├── docker-compose-airflow.yml          # Airflow 3.3.2 CeleryExecutor stack (hadoop_base + Redis 7.2)
-├── baseimage/
-│   ├── Dockerfile                      # Multi-stage AlmaLinux 9 slim image builder (Hadoop/Spark/Hive/Kyuubi/Airflow)
-│   ├── requirements.txt                # Python / PySpark / Airflow 3.3.2 dependencies (installed via uv)
-│   ├── files/                          # Local archives (Hadoop, Spark, Hive, Kyuubi) [gitignored]
-│   └── 3rdjars/spark/                  # Iceberg, Delta Lake, Spark Connect JARs
+├── docker/
+│   ├── compose/
+│   │   ├── docker-compose-local.yml        # Single-worker local stack (includes monitoring, Airflow & Nginx)
+│   │   ├── docker-compose-cluster.yml      # Multi-node cluster stack (3 workers + dedicated daemons)
+│   │   ├── docker-compose-monitoring.yml   # cAdvisor + Prometheus + Grafana (bind-mounted to ./services/)
+│   │   ├── docker-compose-airflow.yml      # Airflow 3.3.2 CeleryExecutor stack (hadoop_base + Redis 7.2)
+│   │   └── docker-compose-nginx.yml        # Nginx reverse proxy (*.localhost routing & UI portal on :80)
+│   └── images/
+│       ├── Dockerfile                      # Multi-stage AlmaLinux 9 slim image builder (Hadoop/Spark/Hive/Kyuubi/Airflow)
+│       ├── requirements.txt                # Python / PySpark / Airflow 3.3.2 dependencies (installed via uv)
+│       ├── files/                          # Local archives (Hadoop, Spark, Hive, Kyuubi) [gitignored]
+│       └── 3rdjars/spark/                  # Iceberg, Delta Lake, Spark Connect JARs
 ├── conf/
 │   ├── local/                          # Hadoop, Spark, Hive, Kyuubi, Airflow, Kerberos configs (local mode)
 │   │   └── airflow/                    # Minimal active airflow.cfg & full reference airflow_template.cfg
 │   ├── cluster/                        # Hadoop, Spark, Hive, Kyuubi, Kerberos configs (cluster mode)
-│   └── monitoring/                     # Prometheus scrape configs & Grafana provisioned dashboard
+│   ├── monitoring/                     # Prometheus scrape configs & Grafana provisioned dashboard
+│   └── nginx/                          # Nginx reverse proxy configs (nginx-local.conf, nginx-cluster.conf)
 ├── setup_scripts/
 │   ├── entrypoint_local.sh             # Service bootstrap for local mode (Hadoop, Hive/Kyuubi, Airflow roles)
 │   ├── entrypoint_cluster.sh           # Service bootstrap for cluster mode
@@ -87,60 +92,63 @@ docker-bigdata-cluster/
 
 ## Deployment Topologies
 
-All core stacks attach to the `hadoop_network` bridge (`172.20.0.0/16`).
+All core stacks attach to a user-defined `hadoop_network` Docker bridge network using automatic Docker DNS service discovery (no hardcoded IPs or subnets).
 
-### Local Stack (`docker-compose-local.yml` — includes `docker-compose-monitoring.yml` and `docker-compose-airflow.yml`)
-| Container | IP | Memory Limit (`.env`) | Daemons / Role |
-| :--- | :--- | :--- | :--- |
-| `master` | `172.20.0.101` | `1536M` | HDFS NameNode, SecondaryNameNode, YARN ResourceManager |
-| `worker` | `172.20.0.102` | `7680M` | HDFS DataNode, YARN NodeManager (`6144M` / `4` vcores) |
-| `edgenode` | `172.20.0.103` | `2048M` | Hive Metastore (`512m`), Kyuubi Server (`768m`), gateway |
-| `metastore` | `172.20.0.104` | `512M` | PostgreSQL 13 (shared DB for Hive `metastore` & Airflow `airflow`) |
-| `redis` | auto | `256M` | Redis 7.2 (Celery message broker) |
-| `airflow-init` | auto | `512M` | One-shot init (`airflow db migrate` & `/opt/airflow` dir ownership; exits on completion) |
-| `airflow-apiserver` | auto | `1024M` | Airflow 3 Web UI, Core REST API & Execution API (`:8080`) |
-| `airflow-scheduler` | auto | `1536M` | Schedules DAG runs & dispatches Celery tasks |
-| `airflow-dag-processor` | auto | `512M` | Standalone Airflow 3 DAG file parser (`refresh_interval = 10s`) |
-| `airflow-triggerer` | auto | `512M` | Executes deferrable async tasks & sensors |
-| `airflow-worker` | auto | `2048M` | Celery worker (mounts Hadoop & Spark configs for cluster job submission) |
-| `airflow-flower` | auto | `256M` | Celery Flower monitoring UI (`:5555`) |
-| `cadvisor` | auto | `256M` | Docker container metrics |
-| `prometheus` | auto | `512M` | Metrics scraping & TSDB (`7d` retention) |
-| `grafana` | auto | `256M` | Dashboards (`http://localhost:3000`) |
+### Local Stack (`docker/compose/docker-compose-local.yml` — includes `docker-compose-monitoring.yml`, `docker-compose-airflow.yml`, and `docker-compose-nginx.yml`)
+| Container (DNS Name) | Memory Limit (`.env`) | Daemons / Role |
+| :--- | :--- | :--- |
+| `master` | `1536M` | HDFS NameNode, SecondaryNameNode, YARN ResourceManager |
+| `worker` | `7680M` | HDFS DataNode, YARN NodeManager (`6144M` / `4` vcores) |
+| `edgenode` | `2048M` | Hive Metastore (`512m`), Kyuubi Server (`768m`), gateway |
+| `metastore` | `512M` | PostgreSQL 13 (shared DB for Hive `metastore` & Airflow `airflow`) |
+| `redis` | `256M` | Redis 7.2 (Celery message broker) |
+| `airflow-init` | `512M` | One-shot init (`airflow db migrate` & `/opt/airflow` dir ownership; exits on completion) |
+| `airflow-apiserver` | `1024M` | Airflow 3 Web UI, Core REST API & Execution API (`:8080`) |
+| `airflow-scheduler` | `1536M` | Schedules DAG runs & dispatches Celery tasks |
+| `airflow-dag-processor` | `512M` | Standalone Airflow 3 DAG file parser (`refresh_interval = 10s`) |
+| `airflow-triggerer` | `512M` | Executes deferrable async tasks & sensors |
+| `airflow-worker` | `2048M` | Celery worker (mounts Hadoop & Spark configs for cluster job submission) |
+| `airflow-flower` | `256M` | Celery Flower monitoring UI (`:5555`) |
+| `cadvisor` | `256M` | Docker container metrics |
+| `prometheus` | `512M` | Metrics scraping & TSDB (`7d` retention) |
+| `grafana` | `256M` | Dashboards (`https://grafana.localhost`) |
+| `nginx` | `128M` | HTTPS reverse proxy & UI portal (`https://localhost` and `https://*.localhost`) |
 
-### Cluster Stack (`docker-compose-cluster.yml`)
-| Container | IP | Memory Limit (`.env`) | Daemons / Role |
-| :--- | :--- | :--- | :--- |
-| `namenode` | `172.20.0.2` | `1536M` | HDFS NameNode |
-| `resourcemanager` | `172.20.0.3` | `1536M` | YARN ResourceManager |
-| `secondarynamenode` | `172.20.0.4` | `1024M` | HDFS SecondaryNameNode |
-| `historyserver` | `172.20.0.5` | `1024M` | Spark History Server & MapReduce History Server |
-| `worker1`–`worker3` | `172.20.0.6`–`.8` | `4608M` each | HDFS DataNode + YARN NodeManager |
-| `metastore` | `172.20.0.10` | `512M` | PostgreSQL 13 (Hive Metastore DB) |
-| `sparkgateway` | `172.20.0.11` | `1024M` | Hive Metastore (`256m`) + Kyuubi Server (`384m`) |
+### Cluster Stack (`docker/compose/docker-compose-cluster.yml`)
+| Container (DNS Name) | Memory Limit (`.env`) | Daemons / Role |
+| :--- | :--- | :--- |
+| `namenode` | `1536M` | HDFS NameNode |
+| `resourcemanager` | `1536M` | YARN ResourceManager |
+| `secondarynamenode` | `1024M` | HDFS SecondaryNameNode |
+| `historyserver` | `1024M` | Spark History Server & MapReduce History Server |
+| `worker1`–`worker3` | `4608M` each | HDFS DataNode + YARN NodeManager |
+| `metastore` | `512M` | PostgreSQL 13 (Hive Metastore DB) |
+| `sparkgateway` | `1024M` | Hive Metastore (`256m`) + Kyuubi Server (`384m`) |
 
 ---
 
 ## Exposed Ports & Web UIs
 
-| Service | Host Port | Local Container | Cluster Container | Endpoint / Purpose |
+All Web UIs are served over **HTTPS** through Nginx on port `443` (port `80` redirects to HTTPS) with direct Web UI host port forwards removed. Only non-HTTP TCP ports (JDBC, Spark Connect, PostgreSQL) remain forwarded directly.
+
+| Service | Access URL / Port | Local Container | Cluster Container | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **HDFS NameNode UI** | `9870` | `master` | `namenode` | `http://localhost:9870` (`/prom` for metrics) |
-| **YARN ResourceManager UI** | `8088` | `master` | `resourcemanager` | `http://localhost:8088` (`/prom` for metrics) |
-| **HDFS DataNode UI** | `9864` (`9865`, `9866`) | `worker` | `worker1` (`worker2`, `worker3`) | `http://localhost:9864` (`/prom` for metrics) |
-| **YARN NodeManager UI** | `8042` (`8043`, `8044`) | `worker` | `worker1` (`worker2`, `worker3`) | `http://localhost:8042` (`/prom` for metrics) |
-| **Spark History Server** | `18080` | — | `historyserver` | `http://localhost:18080` |
-| **MR History Server** | `19888` | — | `historyserver` | `http://localhost:19888` |
-| **Kyuubi Thrift (JDBC)** | `10009` | `edgenode` | `sparkgateway` | `jdbc:hive2://localhost:10009/default` |
-| **Kyuubi REST API** | `10099` | `edgenode` | `sparkgateway` | `http://localhost:10099` |
-| **Kyuubi Prometheus** | `10019` | `edgenode` | `sparkgateway` | `http://localhost:10019/metrics` |
-| **Spark Thrift / Connect** | `10000`, `10002`, `15002` | `edgenode` | `sparkgateway` | Optional ThriftServer & Spark Connect |
-| **PostgreSQL Metastore** | `5432` | `metastore` | `metastore` | Hive Metastore (`metastore`) & local Airflow (`airflow`) DB |
-| **Grafana** | `3000` | `grafana` | `grafana` | `http://localhost:3000` (default: `admin`/`admin`) |
-| **Prometheus** | `9090` | `prometheus` | `prometheus` | `http://localhost:9090` (`/targets` for health) |
-| **cAdvisor** | `8081` | `cadvisor` | `cadvisor` | `http://localhost:8081` |
-| **Airflow API Server / UI** | `8080` | `airflow-apiserver` | — | `http://localhost:8080` (passwordless admin via `SimpleAuthManager`) |
-| **Celery Flower** | `5555` | `airflow-flower` | — | `http://localhost:5555` |
+| **Nginx UI Portal** | `https://localhost` (`:443`, `:80` → HTTPS) | `nginx` | `nginx` | Landing page with links to all UIs |
+| **HDFS NameNode UI** | `https://hdfs.master.localhost` (local) / `https://namenode.localhost` (cluster) | `master` | `namenode` | `/prom` for Prometheus metrics |
+| **YARN ResourceManager UI** | `https://yarn.master.localhost` (local) / `https://resourcemanager.localhost` (cluster) | `master` | `resourcemanager` | `/prom` for Prometheus metrics |
+| **HDFS DataNode UI** | `https://dn.worker.localhost` (local) / `https://dn.worker{1..3}.localhost` (cluster) | `worker` | `worker1`–`worker3` | `/prom` for Prometheus metrics |
+| **YARN NodeManager UI** | `https://nm.worker.localhost` (local) / `https://nm.worker{1..3}.localhost` (cluster) | `worker` | `worker1`–`worker3` | `/prom` for Prometheus metrics |
+| **Spark History Server** | `https://spark.historyserver.localhost` | — | `historyserver` | Cluster stack only |
+| **MR History Server** | `https://mr.historyserver.localhost` | — | `historyserver` | Cluster stack only |
+| **Kyuubi REST API** | `https://edgenode.localhost` (local) / `https://sparkgateway.localhost` (cluster) | `edgenode` | `sparkgateway` | |
+| **Airflow API Server / UI** | `https://airflow-apiserver.localhost` | `airflow-apiserver` | — | Passwordless admin (`SimpleAuthManager`) |
+| **Celery Flower** | `https://airflow-flower.localhost` | `airflow-flower` | — | |
+| **Grafana** | `https://grafana.localhost` | `grafana` | `grafana` | Default login: `admin`/`admin` |
+| **Prometheus** | `https://prometheus.localhost` | `prometheus` | `prometheus` | `/targets` for scrape health |
+| **cAdvisor** | `https://cadvisor.localhost` | `cadvisor` | `cadvisor` | Container metrics |
+| **Kyuubi Thrift (JDBC)** | `localhost:10009` (`jdbc:hive2://localhost:10009/default`) | `edgenode` | `sparkgateway` | Direct TCP port |
+| **Spark Thrift / Connect** | `localhost:10000`, `10002`, `15002` | `edgenode` | `sparkgateway` | Direct TCP ports |
+| **PostgreSQL Metastore** | `localhost:5432` | `metastore` | `metastore` | Direct TCP port (`metastore` & local `airflow` DB) |
 
 ---
 
@@ -149,7 +157,7 @@ All core stacks attach to the `hadoop_network` bridge (`172.20.0.0/16`).
 ### Prerequisites
 - Docker Desktop / Docker Engine with **Compose v2.20+** (required for `include:`)
 - [`mise`](https://mise.jdx.dev/) installed (or run the equivalent `docker compose` commands directly)
-- Required tarballs placed in `baseimage/files/` (only needed if rebuilding `hadoop_base`):
+- Required tarballs placed in `docker/images/files/` (only needed if rebuilding `hadoop_base`):
   - `hadoop-3.4.1.tar.gz`
   - `spark-3.5.5-bin-hadoop3.tgz`
   - `apache-hive-3.1.3-bin.tar.gz`
@@ -162,8 +170,11 @@ mise run docker:rebuild
 
 ### 2. Local Mode (includes Monitoring & Airflow automatically)
 ```bash
-# Create bind-mount directories under ./services/local/ (including airflow_share/{dags,logs,plugins})
+# Create bind-mount directories under ./services/local/ (including airflow_share/{dags,logs,plugins} and nginx/{logs,html,cache})
 mise run local_credir
+
+# Generate local TLS cert for Nginx HTTPS (*.localhost) — uses mkcert if installed, otherwise openssl
+mise run gen_ssl
 
 # Start full local stack: Hadoop, Spark/Kyuubi gateway, Postgres metastore, Airflow 3.3.2, and Monitoring
 mise run docker:start_local
@@ -191,8 +202,9 @@ mise run cluster_credir
 # Start core cluster
 mise run docker:start_cluster_d
 
-# Optionally start monitoring attached to the cluster network
+# Optionally start monitoring and/or Nginx reverse proxy attached to the cluster network
 mise run docker:start_monitoring_cluster
+mise run docker:start_nginx_cluster
 
 # Stop cluster
 mise run docker:stop_cluster
@@ -202,7 +214,7 @@ mise run docker:stop_cluster
 
 ## Airflow 3 Orchestration (Local Stack)
 
-Airflow `3.3.2` is integrated into `docker-compose-local.yml` via `include: docker-compose-airflow.yml` and runs on the same custom `hadoop_base` image as the rest of the cluster:
+Airflow `3.3.2` is integrated into `docker/compose/docker-compose-local.yml` via `include: docker-compose-airflow.yml` and runs on the same custom `hadoop_base` image as the rest of the cluster:
 
 - **Unified Image & Cluster Access:** Every Airflow container uses `${hadoop_base_image}` with Airflow `3.3.2` installed in `/opt/airflow/.venv` via `uv`. `airflow-worker` mounts `./conf/local/hadoop` (`/opt/hadoop/etc/hadoop`) and `./conf/local/spark` (`/opt/spark/conf`) read-only, allowing tasks to invoke `spark-submit`, `hdfs`, or `pyspark==3.5.5` directly against the local Hadoop/YARN cluster and Kyuubi gateway.
 - **Shared PostgreSQL Metadata DB:** Rather than running a second Postgres container, Airflow connects to the existing `metastore:5432` (`postgres:13-alpine`) container using the dedicated `airflow` role and `airflow` database (`sql_alchemy_conn` and Celery `result_backend`), provisioned automatically on first boot by [`setup_scripts/metastore/db_init.sql`](setup_scripts/metastore/db_init.sql).
@@ -229,7 +241,7 @@ Spark is configured in `conf/{local,cluster}/spark/spark-defaults.conf` with `sp
 
 ## Monitoring & Observability
 
-`edgenode` / `sparkgateway` intentionally **does not** run a YARN NodeManager so YARN never schedules worker containers onto the gateway. Instead, full cluster observability is handled by the monitoring stack (`docker-compose-monitoring.yml`):
+`edgenode` / `sparkgateway` intentionally **does not** run a YARN NodeManager so YARN never schedules worker containers onto the gateway. Instead, full cluster observability is handled by the monitoring stack (`docker/compose/docker-compose-monitoring.yml`):
 
 - **All containers (`edgenode`, `master`, `worker*`, `metastore`, `airflow-*`, `redis`, etc.):** CPU, memory working set, % of Docker limit, and network I/O via **cAdvisor**.
 - **YARN & HDFS nodes:** ResourceManager (`:8088/prom`), NodeManagers (`:8042/prom`), NameNode (`:9870/prom`), and DataNodes (`:9864/prom`) via Hadoop 3.4.1's native Prometheus endpoint.

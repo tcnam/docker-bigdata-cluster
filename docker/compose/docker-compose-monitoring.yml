@@ -7,8 +7,8 @@ services:
     command:
       - "--housekeeping_interval=15s"
       - "--docker_only=true"
-    ports:
-      - "8081:8080" # cAdvisor Web UI
+    # ports:
+    #   - "8081:8080" # cAdvisor Web UI (proxied via Nginx)
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -26,10 +26,10 @@ services:
     container_name: prometheus
     hostname: prometheus
     user: root
-    ports:
-      - "9090:9090" # Prometheus Web UI
+    # ports:
+    #   - "9090:9090" # Prometheus Web UI (proxied via Nginx)
     volumes:
-      - ${PROMETHEUS_CONFIG:-./conf/monitoring/prometheus-local.yml}:/etc/prometheus/prometheus.yml:ro
+      - ${PROMETHEUS_CONFIG:-../../conf/monitoring/prometheus-local.yml}:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -49,15 +49,15 @@ services:
     container_name: grafana
     hostname: grafana
     user: root
-    ports:
-      - "3000:3000" # Grafana Web UI (default login: admin / admin)
+    # ports:
+    #   - "3000:3000" # Grafana Web UI (proxied via Nginx; default login: admin / admin)
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/edgenode-cluster-overview.json
     volumes:
-      - ./conf/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../conf/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
@@ -74,17 +74,14 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ./services/${MONITORING_ENV:-local}/prometheus
+      device: ../../services/${MONITORING_ENV:-local}/prometheus
   grafana_data:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/${MONITORING_ENV:-local}/grafana
+      device: ../../services/${MONITORING_ENV:-local}/grafana
 
 networks:
   hadoop_network:
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.20.0.0/16
+    driver: bridge

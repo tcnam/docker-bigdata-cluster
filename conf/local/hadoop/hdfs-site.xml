@@ -46,5 +46,13 @@
             <name>dfs.datanode.data.dir</name>
             <value>file:/var/data/hadoop/hdfs/dn</value>
     </property>
+    <property>
+            <name>dfs.client.use.datanode.hostname</name>
+            <value>true</value>
+    </property>
+    <property>
+            <name>dfs.datanode.use.datanode.hostname</name>
+            <value>true</value>
+    </property>
 
 </configuration>

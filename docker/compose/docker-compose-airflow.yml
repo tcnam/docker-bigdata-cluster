@@ -6,8 +6,8 @@ x-airflow-common: &airflow-common
     - airflow_logs:/opt/airflow/logs
     - airflow_plugins:/opt/airflow/plugins
     - config_airflow:/opt/airflow/config
-    - ./conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
-    - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+    - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
+    - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
   networks:
     - hadoop_network
 
@@ -51,8 +51,8 @@ services:
     container_name: airflow-apiserver
     hostname: airflow-apiserver
     entrypoint: ["/entrypoint_local.sh", "airflow_apiserver"]
-    ports:
-      - "8080:8080" # Airflow Web UI & Core/Execution API
+    # ports:
+    #   - "8080:8080" # Airflow Web UI & Core/Execution API (proxied via Nginx)
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
       interval: 20s
@@ -128,10 +128,10 @@ services:
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
       - config_airflow:/opt/airflow/config
-      - ./conf/local/hadoop:/opt/hadoop/etc/hadoop:ro
-      - ./conf/local/spark:/opt/spark/conf:ro
-      - ./conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
-      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ../../conf/local/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ../../conf/local/spark:/opt/spark/conf:ro
+      - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
+      - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
     depends_on:
       redis:
         condition: service_healthy
@@ -150,8 +150,8 @@ services:
     container_name: airflow-flower
     hostname: airflow-flower
     entrypoint: ["/entrypoint_local.sh", "airflow_flower"]
-    ports:
-      - "5555:5555" # Celery Flower UI
+    # ports:
+    #   - "5555:5555" # Celery Flower UI (proxied via Nginx)
     depends_on:
       redis:
         condition: service_healthy
@@ -169,29 +169,26 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/airflow_share/dags
+      device: ../../services/local/airflow_share/dags
   airflow_logs:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/airflow_share/logs
+      device: ../../services/local/airflow_share/logs
   airflow_plugins:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/airflow_share/plugins
+      device: ../../services/local/airflow_share/plugins
   config_airflow:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/local/airflow
+      device: ../../conf/local/airflow
 
 networks:
   hadoop_network:
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.20.0.0/16
+    driver: bridge

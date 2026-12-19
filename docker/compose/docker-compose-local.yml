@@ -1,6 +1,7 @@
 include:
   - docker-compose-monitoring.yml
   - docker-compose-airflow.yml
+  - docker-compose-nginx.yml
 
 services:
   master:
@@ -12,19 +13,18 @@ services:
       - master:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
-    ports:
-      - "9870:9870" # hdfs WebUI
-      - "8088:8088" #Resource Manager WebUI
+      - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+    # ports:
+    #   - "9870:9870" # hdfs WebUI
+    #   - "8088:8088" # Resource Manager WebUI
     deploy:
       resources:
         limits:
           memory: ${local_master_memory}
     entrypoint: ["/entrypoint_local.sh", "master"]
     networks:
-      hadoop_network:
-        ipv4_address: ${local_master_ip}
+      - hadoop_network
 
   worker:
     image: ${hadoop_base_image}
@@ -35,11 +35,11 @@ services:
       - worker:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
-      - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
-    ports:
-      - "9864:9864"   # DataNode UI
-      - "8042:8042"   # NodeManager UI
+      - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+    # ports:
+    #   - "9864:9864"   # DataNode UI
+    #   - "8042:8042"   # NodeManager UI
     depends_on:
       - master
     deploy:
@@ -48,8 +48,7 @@ services:
           memory: ${local_worker_memory}
     entrypoint: ["/entrypoint_local.sh", "worker"]
     networks:
-      hadoop_network:
-        ipv4_address: ${local_worker_ip}
+      - hadoop_network
 
   metastore:
     image: ${POSTGRES_VERSION}
@@ -60,7 +59,7 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - metastore:/var/lib/postgresql/data
-      - ./setup_scripts/metastore:/docker-entrypoint-initdb.d
+      - ../../setup_scripts/metastore:/docker-entrypoint-initdb.d
     ports:
       - "5432:5432"
     deploy:
@@ -68,8 +67,7 @@ services:
         limits:
           memory: ${local_metastore_memory}
     networks:
-      hadoop_network:
-        ipv4_address: ${local_metastore_ip}
+      - hadoop_network
 
   edgenode:
     image: ${hadoop_base_image}
@@ -83,8 +81,11 @@ services:
       - config_hive:/opt/hive/conf
       - config_kyuubi:/opt/kyuubi/conf
       # - workspace:/workspace
-      - ./conf/local/krb5/krb5.conf:/etc/krb5.conf
-      - ./setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf
+      - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+    # ports:
+    #   - "9864:9864"   # DataNode UI
+    #   - "8042:8042"   # NodeManager UI
     depends_on:
       - master
       - worker
@@ -94,17 +95,16 @@ services:
       - "10000:10000" # Spark-Thrift-Server
       - "10002:10002"
       - "10009:10009" # KYUUBI JDBC
-      - "10099:10099" # KYUUBI REST
-      - "10019:10019" # KYUUBI Prometheus Metrics
-      - "8000:8000" # SQLMESH UI Project
+      # - "10099:10099" # KYUUBI REST (proxied via Nginx)
+      # - "10019:10019" # KYUUBI Prometheus Metrics (internal)
+      # - "8000:8000" # SQLMESH UI Project
     deploy:
       resources:
         limits:
           memory: ${local_edgenode_memory}
     command: ["/entrypoint_local.sh", "edgenode"]
     networks:
-      hadoop_network:
-        ipv4_address: ${local_edgenode_ip}
+      - hadoop_network
 
 volumes:
   master:
@@ -112,25 +112,25 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/master
+      device: ../../services/local/master
   worker:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/worker
+      device: ../../services/local/worker
   metastore:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/metastore
+      device: ../../services/local/metastore
   edgenode:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./services/local/edgenode
+      device: ../../services/local/edgenode
   # workspace:
   #   driver: local
   #   driver_opts:
@@ -143,30 +143,27 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ./conf/local/hadoop
+      device: ../../conf/local/hadoop
   config_spark:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/local/spark
+      device: ../../conf/local/spark
   config_hive:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/local/hive
+      device: ../../conf/local/hive
   config_kyuubi:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ./conf/local/kyuubi
+      device: ../../conf/local/kyuubi
 
 networks:
   hadoop_network:
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.20.0.0/16
+    driver: bridge
         
