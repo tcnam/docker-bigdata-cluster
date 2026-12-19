@@ -190,7 +190,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "100 * container_memory_working_set_bytes{name=~\"edgenode|sparkgateway\"} / (container_spec_memory_limit_bytes{name=~\"edgenode|sparkgateway\"} > 0)",
+          "expr": "100 * container_memory_working_set_bytes{name=~\"gateway|sparkgateway\"} / (container_spec_memory_limit_bytes{name=~\"gateway|sparkgateway\"} > 0)",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -663,7 +663,7 @@
   ],
   "refresh": "15s",
   "schemaVersion": 39,
-  "tags": ["bigdata", "yarn", "hdfs", "edgenode", "kyuubi", "docker"],
+  "tags": ["bigdata", "yarn", "hdfs", "gateway", "kyuubi", "docker"],
   "templating": {
     "list": []
   },
@@ -673,7 +673,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "BigData Cluster Overview (YARN, HDFS, Edgenode & Docker)",
+  "title": "BigData Cluster Overview (YARN, HDFS, Gateway & Docker)",
   "uid": "bigdata-edgenode-overview",
   "version": 2
 }

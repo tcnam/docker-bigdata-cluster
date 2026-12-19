@@ -18,7 +18,7 @@ A containerized Apache Hadoop, Spark, Hive Metastore, Kyuubi, Iceberg, Delta Lak
 | **Storage & Compute** | Apache Hadoop (HDFS + YARN + MR) | `3.4.1` | `hadoop-3.4.1.tar.gz` | Java 8 | Provides native Prometheus `/prom` endpoint (`hadoop.prometheus.endpoint.enabled=true`, Hadoop `>= 3.3.0`) |
 | **Compute Engine** | Apache Spark | `3.5.5` | `spark-3.5.5-bin-hadoop3.tgz` | Scala `2.12`, Hadoop 3, Java 8 | Uses external YARN Shuffle Service (`spark-3.5.5-yarn-shuffle.jar`) |
 | **SQL Gateway** | Apache Kyuubi | `1.12.0` | `apache-kyuubi-1.12.0-bin.tgz` | Java 8, Spark `3.5.x` | Launches Spark SQL engines on YARN (`cluster` mode by default); exposes Prometheus metrics on `:10019` |
-| **Catalog / Metastore** | Apache Hive (Metastore) | `3.1.3` | `apache-hive-3.1.3-bin.tar.gz` | Java 8 | Runs on `edgenode` (local) / `sparkgateway` (cluster) over RPC `:9083` |
+| **Catalog / Metastore** | Apache Hive (Metastore) | `3.1.3` | `apache-hive-3.1.3-bin.tar.gz` | Java 8 | Runs on `gateway` (local) / `sparkgateway` (cluster) over RPC `:9083` |
 | **Metastore & Metadata DB** | PostgreSQL | `13-alpine` | `postgres:13-alpine` | Alpine Linux | Stores Hive Metastore schema (`metastore`); in local mode also shared by Airflow (`airflow` DB + Celery result backend) |
 | **Table Format** | Apache Iceberg | `1.5.2` | `iceberg-spark-runtime-3.5_2.12-1.5.2.jar` | Spark `3.5`, Scala `2.12` | Matches Spark `3.5.x` and Scala `2.12` (`1.7.2` JAR is archived in `docker/images/3rdjars/archive/`) |
 | **Table Format** | Delta Lake | `3.3.2` | `delta-spark_2.12-3.3.2.jar` + `delta-storage-3.3.2.jar` | Spark `3.5`, Scala `2.12` | Must match Spark `3.5.x` and Scala `2.12` |
@@ -83,6 +83,7 @@ docker-bigdata-cluster/
 │   ├── entrypoint_cluster.sh           # Service bootstrap for cluster mode
 │   └── metastore/db_init.sql           # Postgres initialization (creates Hive metastore & Airflow DBs/roles)
 ├── test_scripts/
+│   ├── kyuubi_runner.py                # Stdlib Python Kyuubi REST API SQL runner (CLI & Airflow)
 │   ├── sparksql_iceberg.sql            # End-to-end Iceberg SQL benchmark (joins + windowing)
 │   └── sparksql_delta.sql              # End-to-end Delta Lake SQL test
 └── services/                           # Persistent bind-mounted data, logs & Airflow DAGs/plugins [gitignored]
@@ -99,7 +100,7 @@ All core stacks attach to a user-defined `hadoop_network` Docker bridge network 
 | :--- | :--- | :--- |
 | `master` | `1536M` | HDFS NameNode, SecondaryNameNode, YARN ResourceManager |
 | `worker` | `7680M` | HDFS DataNode, YARN NodeManager (`6144M` / `4` vcores) |
-| `edgenode` | `2048M` | Hive Metastore (`512m`), Kyuubi Server (`768m`), gateway |
+| `gateway` | `2048M` | Hive Metastore (`512m`), Kyuubi Server (`768m`), gateway |
 | `metastore` | `512M` | PostgreSQL 13 (shared DB for Hive `metastore` & Airflow `airflow`) |
 | `redis` | `256M` | Redis 7.2 (Celery message broker) |
 | `airflow-init` | `512M` | One-shot init (`airflow db migrate` & `/opt/airflow` dir ownership; exits on completion) |
@@ -140,14 +141,14 @@ All Web UIs are served over **HTTPS** through Nginx on port `443` (port `80` red
 | **YARN NodeManager UI** | `https://nm.worker.localhost` (local) / `https://nm.worker{1..3}.localhost` (cluster) | `worker` | `worker1`–`worker3` | `/prom` for Prometheus metrics |
 | **Spark History Server** | `https://spark.historyserver.localhost` | — | `historyserver` | Cluster stack only |
 | **MR History Server** | `https://mr.historyserver.localhost` | — | `historyserver` | Cluster stack only |
-| **Kyuubi REST API** | `https://edgenode.localhost` (local) / `https://sparkgateway.localhost` (cluster) | `edgenode` | `sparkgateway` | |
+| **Kyuubi REST API** | `https://gateway.localhost` (local) / `https://sparkgateway.localhost` (cluster) | `gateway` | `sparkgateway` | |
 | **Airflow API Server / UI** | `https://airflow-apiserver.localhost` | `airflow-apiserver` | — | Passwordless admin (`SimpleAuthManager`) |
 | **Celery Flower** | `https://airflow-flower.localhost` | `airflow-flower` | — | |
 | **Grafana** | `https://grafana.localhost` | `grafana` | `grafana` | Default login: `admin`/`admin` |
 | **Prometheus** | `https://prometheus.localhost` | `prometheus` | `prometheus` | `/targets` for scrape health |
 | **cAdvisor** | `https://cadvisor.localhost` | `cadvisor` | `cadvisor` | Container metrics |
-| **Kyuubi Thrift (JDBC)** | `localhost:10009` (`jdbc:hive2://localhost:10009/default`) | `edgenode` | `sparkgateway` | Direct TCP port |
-| **Spark Thrift / Connect** | `localhost:10000`, `10002`, `15002` | `edgenode` | `sparkgateway` | Direct TCP ports |
+| **Kyuubi Thrift (JDBC)** | `localhost:10009` (`jdbc:hive2://localhost:10009/default`) | `gateway` | `sparkgateway` | Direct TCP port |
+| **Spark Thrift / Connect** | `localhost:10000`, `10002`, `15002` | `gateway` | `sparkgateway` | Direct TCP ports |
 | **PostgreSQL Metastore** | `localhost:5432` | `metastore` | `metastore` | Direct TCP port (`metastore` & local `airflow` DB) |
 
 ---
@@ -230,7 +231,7 @@ Airflow `3.3.2` is integrated into `docker/compose/docker-compose-local.yml` via
 Spark is configured in `conf/{local,cluster}/spark/spark-defaults.conf` with `spark.master = yarn` and `spark.submit.deployMode = cluster` (inherited by Kyuubi SQL engines):
 
 - **Cluster mode (default & recommended for Kyuubi):**
-  - **Gateway (`edgenode`/`sparkgateway`):** runs only Hive Metastore + Kyuubi Server (no Spark Driver JVMs).
+  - **Gateway (`gateway`/`sparkgateway`):** runs only Hive Metastore + Kyuubi Server (no Spark Driver JVMs).
   - **YARN NodeManagers:** run each application's merged **Driver + AM** (`spark.driver.memory + spark.driver.memoryOverhead`) plus **Executors** (`spark.executor.memory + spark.executor.memoryOverhead`). `spark.yarn.am.*` is ignored.
 - **Client mode:**
   - **Gateway / client node:** runs the **Driver** JVM (`spark.driver.memory` + OS overhead, outside YARN).
@@ -241,17 +242,24 @@ Spark is configured in `conf/{local,cluster}/spark/spark-defaults.conf` with `sp
 
 ## Monitoring & Observability
 
-`edgenode` / `sparkgateway` intentionally **does not** run a YARN NodeManager so YARN never schedules worker containers onto the gateway. Instead, full cluster observability is handled by the monitoring stack (`docker/compose/docker-compose-monitoring.yml`):
+`gateway` / `sparkgateway` intentionally **does not** run a YARN NodeManager so YARN never schedules worker containers onto the gateway. Instead, full cluster observability is handled by the monitoring stack (`docker/compose/docker-compose-monitoring.yml`):
 
-- **All containers (`edgenode`, `master`, `worker*`, `metastore`, `airflow-*`, `redis`, etc.):** CPU, memory working set, % of Docker limit, and network I/O via **cAdvisor**.
+- **All containers (`gateway`, `master`, `worker*`, `metastore`, `airflow-*`, `redis`, etc.):** CPU, memory working set, % of Docker limit, and network I/O via **cAdvisor**.
 - **YARN & HDFS nodes:** ResourceManager (`:8088/prom`), NodeManagers (`:8042/prom`), NameNode (`:9870/prom`), and DataNodes (`:9864/prom`) via Hadoop 3.4.1's native Prometheus endpoint.
 - **Kyuubi Gateway:** JVM heap/non-heap, active connections, Spark engines, and thread pool via `:10019/metrics`.
-- **Grafana:** opens directly to the pre-provisioned **BigData Cluster Overview (YARN, HDFS, Edgenode & Docker)** dashboard at `http://localhost:3000`.
+- **Grafana:** opens directly to the pre-provisioned **BigData Cluster Overview (YARN, HDFS, Gateway & Docker)** dashboard at `https://grafana.localhost`.
 
 ---
 
 ## Running SQL Verification Tests
 
-Connect to Kyuubi via BeeLine or any HiveServer2/JDBC client (DBeaver, DataGrip) at `jdbc:hive2://localhost:10009/default` (user: `spark`), then run:
-- **Iceberg test:** [`test_scripts/sparksql_iceberg.sql`](test_scripts/sparksql_iceberg.sql) — creates `dim_products`, `dim_stores`, `fact_sales_bronze` (1M rows), and builds `sales_analytics_gold` with joins and window aggregations.
-- **Delta Lake test:** [`test_scripts/sparksql_delta.sql`](test_scripts/sparksql_delta.sql) — tests Delta table creation and SQL operations.
+You can run SQL scripts either **automatically via Kyuubi REST** or manually via JDBC:
+
+- **Automated via `mise` CLI (uses [`test_scripts/kyuubi_runner.py`](test_scripts/kyuubi_runner.py) over `https://gateway.localhost`):**
+  ```bash
+  mise run kyuubi:run_iceberg
+  mise run kyuubi:run_delta
+  mise run kyuubi:run_sql -- ./test_scripts/sparksql_iceberg.sql
+  ```
+- **Automated via Airflow 3 DAG:** Open `https://airflow-apiserver.localhost` and trigger the `kyuubi_sparksql_iceberg` DAG (`services/local/airflow_share/dags/kyuubi_iceberg_dag.py`), which executes `/opt/airflow/test_scripts/sparksql_iceberg.sql` against `http://gateway:10099`.
+- **Manual via BeeLine / JDBC:** Connect to `jdbc:hive2://localhost:10009/default` (user: `spark`), then run [`test_scripts/sparksql_iceberg.sql`](test_scripts/sparksql_iceberg.sql) or [`test_scripts/sparksql_delta.sql`](test_scripts/sparksql_delta.sql).

@@ -36,7 +36,7 @@
 # fi
 
 # The heap size of the jvm stared by hive shell script can be controlled via:
-# Sized to share local_edgenode_memory (.env) with Kyuubi Server (KYUUBI_JAVA_OPTS)
+# Sized to share local_gateway_memory (.env) with Kyuubi Server (KYUUBI_JAVA_OPTS)
 export HADOOP_HEAPSIZE=512
 #
 # Larger heap size may be required when running queries over large number of files or partitions. 

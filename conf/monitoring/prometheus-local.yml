@@ -14,9 +14,9 @@ scrape_configs:
   - job_name: "kyuubi"
     metrics_path: /metrics
     static_configs:
-      - targets: ["edgenode:10019"]
+      - targets: ["gateway:10019"]
         labels:
-          node: "edgenode"
+          node: "gateway"
           role: "gateway"
           env: "local"
 

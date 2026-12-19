@@ -69,13 +69,13 @@ services:
     networks:
       - hadoop_network
 
-  edgenode:
+  gateway:
     image: ${hadoop_base_image}
-    container_name: edgenode
-    hostname: edgenode
+    container_name: gateway
+    hostname: gateway
     user: root
     volumes:
-      - edgenode:/var/data/hadoop
+      - gateway:/var/data/hadoop
       - config_hadoop:/opt/hadoop/etc/hadoop
       - config_spark:/opt/spark/conf
       - config_hive:/opt/hive/conf
@@ -101,8 +101,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${local_edgenode_memory}
-    command: ["/entrypoint_local.sh", "edgenode"]
+          memory: ${local_gateway_memory}
+    command: ["/entrypoint_local.sh", "gateway"]
     networks:
       - hadoop_network
 
@@ -125,12 +125,12 @@ volumes:
       o: bind
       type: none
       device: ../../services/local/metastore
-  edgenode:
+  gateway:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ../../services/local/edgenode
+      device: ../../services/local/gateway
   # workspace:
   #   driver: local
   #   driver_opts:

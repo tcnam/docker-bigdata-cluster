@@ -6,6 +6,7 @@ x-airflow-common: &airflow-common
     - airflow_logs:/opt/airflow/logs
     - airflow_plugins:/opt/airflow/plugins
     - config_airflow:/opt/airflow/config
+    - ../../test_scripts:/opt/airflow/test_scripts:ro
     - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
     - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
   networks:
@@ -128,6 +129,7 @@ services:
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
       - config_airflow:/opt/airflow/config
+      - ../../test_scripts/test_dags:/opt/airflow/test_scripts:ro
       - ../../conf/local/hadoop:/opt/hadoop/etc/hadoop:ro
       - ../../conf/local/spark:/opt/spark/conf:ro
       - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro

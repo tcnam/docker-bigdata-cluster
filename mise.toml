@@ -1,5 +1,6 @@
 [env]
 _.file = ".env"
+_.python.venv = { path = ".venv", create = false }
 
 # Architecture Detection
 DOCKER_PLATFORM = "{% if os() == 'macos' %}linux/arm64{% else %}linux/amd64{% endif %}"
@@ -96,7 +97,7 @@ run = '''
 mkdir \
   .\\services\\local\\master \
   .\\services\\local\\worker \
-  .\\services\\local\\edgenode \
+  .\\services\\local\\gateway \
   .\\services\\local\\metastore \
   .\\services\\local\\airflow_share\\logs \
   .\\services\\local\\airflow_share\\dags \
@@ -110,7 +111,7 @@ mkdir \
 mkdir -p \
   ./services/local/master \
   ./services/local/worker \
-  ./services/local/edgenode \
+  ./services/local/gateway \
   ./services/local/metastore \
   ./services/local/airflow_share/logs \
   ./services/local/airflow_share/dags \
@@ -130,7 +131,7 @@ run = '''
 rmdir /S /Q \
   .\\services\\local\\master \
   .\\services\\local\\worker \
-  .\\services\\local\\edgenode \
+  .\\services\\local\\gateway \
   .\\services\\local\\metastore \
   .\\services\\local\\airflow_share\\logs \
   .\\services\\local\\airflow_share\\dags \
@@ -142,7 +143,7 @@ rmdir /S /Q \
 rm -rf \
   ./services/local/master \
   ./services/local/worker \
-  ./services/local/edgenode \
+  ./services/local/gateway \
   ./services/local/metastore \
   ./services/local/airflow_share/logs \
   ./services/local/airflow_share/dags \
@@ -267,6 +268,20 @@ run = "NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker
 [tasks."docker:stop_nginx"]
 description = "Stop only the Nginx reverse proxy on the local stack"
 run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop nginx"
+
+# Kyuubi SQL automation tasks
+
+[tasks."kyuubi:run_iceberg"]
+description = "Open a Kyuubi REST session and execute test_scripts/sparksql_iceberg.sql"
+run = "uv run python ./test_scripts/kyuubi_runner.py --url https://gateway.localhost --insecure ./test_scripts/sparksql_iceberg.sql"
+
+[tasks."kyuubi:run_delta"]
+description = "Open a Kyuubi REST session and execute test_scripts/sparksql_delta.sql"
+run = "uv run python ./test_scripts/kyuubi_runner.py --url https://gateway.localhost --insecure ./test_scripts/sparksql_delta.sql"
+
+[tasks."kyuubi:run_sql"]
+description = "Execute any SQL file against Kyuubi REST (usage: mise run kyuubi:run_sql -- <path.sql>)"
+run = "uv run python ./test_scripts/kyuubi_runner.py --url https://gateway.localhost --insecure"
 
 [tasks.storage_usage_info]
 description = "Show storage usgae on wsl"

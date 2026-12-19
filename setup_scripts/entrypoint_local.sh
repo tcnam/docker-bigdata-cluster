@@ -153,7 +153,7 @@ elif [ "$NODE_TYPE" == "worker" ]; then
     su - hdfs -c "hdfs --daemon start datanode"
     su - yarn -c "yarn --daemon start nodemanager"
 
-elif [ "$NODE_TYPE" == "edgenode" ]; then
+elif [ "$NODE_TYPE" == "gateway" ]; then
     kinit_service "hive" "sparkgateway.keytab" "sparkgateway/$MY_HOSTNAME"
     # 1. Wait for Postgres (The DB for the Metastore)
     until nc -z "metastore" 5432; do
