@@ -38,6 +38,9 @@
 # - SPARK_EXECUTOR_MEMORY, Memory per Executor (e.g. 1000M, 2G) (Default: 1G)
 # - SPARK_DRIVER_MEMORY, Memory for Driver (e.g. 1000M, 2G) (Default: 1G)
 
+# Java 17 runtime managed by mise
+export JAVA_HOME="${JAVA_HOME:-${JAVA_17_HOME:-/opt/mise/java-17}}"
+
 # Options read in any cluster manager using HDFS
 # - HADOOP_CONF_DIR, to point Spark towards Hadoop configuration files
 export HADOOP_CONF_DIR=${HADOOP_HOME}/etc/hadoop

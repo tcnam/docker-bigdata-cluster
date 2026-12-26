@@ -56,7 +56,7 @@
 
 ## Examples ##
 
-export JAVA_HOME=/usr/lib/jvm/java-jdk/jre
+export JAVA_HOME="${JAVA_17_HOME:-/opt/mise/java-17}"
 export KYUUBI_CONF_DIR=${KYUUBI_HOME}/conf
 export KYUUBI_LOG_DIR=/var/data/hadoop/logs
 export KYUUBI_PID_DIR=/var/data/hadoop/pid
@@ -69,5 +69,6 @@ export HIVE_HADOOP_CLASSPATH=${HADOOP_CONF_DIR}:${HADOOP_HOME}/share/hadoop/comm
 export HADOOP_CONF_DIR=${HADOOP_HOME}/etc/hadoop
 export YARN_CONF_DIR=${HADOOP_HOME}/etc/hadoop
 # Sized to fit within sparkgateway_memory (.env) alongside Hive Metastore (HADOOP_HEAPSIZE in hive-env.sh)
-export KYUUBI_JAVA_OPTS="-Xmx384m -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=128m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:+UnlockDiagnosticVMOptions -XX:+UseCondCardMark -XX:+UseGCOverheadLimit -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./logs -XX:+PrintGCDetails -XX:+PrintGCDateStamps -XX:+PrintTenuringDistribution -verbose:gc -Xloggc:./logs/kyuubi-server-gc-%t.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=10 -XX:GCLogFileSize=20M"
+# Uses Java 17 unified GC logging (-Xlog:gc*) and required module opens
+export KYUUBI_JAVA_OPTS="-Xmx384m -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=128m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:+UnlockDiagnosticVMOptions -XX:+UseCondCardMark -XX:+UseGCOverheadLimit -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=${KYUUBI_LOG_DIR} -Xlog:gc*,gc+age=trace:file=${KYUUBI_LOG_DIR}/kyuubi-server-gc-%t.log:time,uptime,level,tags:filecount=10,filesize=20M --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
 # export KYUUBI_BEELINE_OPTS="-Xmx2g -XX:+UseG1GC -XX:+UnlockDiagnosticVMOptions -XX:+UseCondCardMark"

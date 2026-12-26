@@ -35,6 +35,10 @@
 #   fi
 # fi
 
+# Hive 3.1.3 requires Java 8 (managed by mise)
+export JAVA_HOME="${JAVA_8_HOME:-/opt/mise/java-8}"
+export PATH="${JAVA_HOME}/bin:${PATH}"
+
 # The heap size of the jvm stared by hive shell script can be controlled via:
 # Sized to share sparkgateway_memory (.env) with Kyuubi Server (KYUUBI_JAVA_OPTS)
 export HADOOP_HEAPSIZE=256

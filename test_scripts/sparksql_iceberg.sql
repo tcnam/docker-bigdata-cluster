@@ -59,7 +59,7 @@ SELECT
     CAST(RAND() * 1000 AS BIGINT) AS store_id,
     current_timestamp() - (id * INTERVAL 5 SECONDS) AS sale_timestamp,
     CAST((RAND() * 10) + 1 AS INT) AS quantity
-FROM range(1000000);
+FROM range(10000000);
 
 --------------------------------------------------------------------------------
 -- 5. GOLD TABLE: Triple Join + Analytical Window
@@ -101,3 +101,9 @@ SELECT
     ) AS running_total_revenue
 FROM daily_metrics
 ORDER BY city, sale_date DESC;
+
+
+refresh raw.sales_analytics_gold;
+select *
+from raw.sales_analytics_gold
+limit 100;

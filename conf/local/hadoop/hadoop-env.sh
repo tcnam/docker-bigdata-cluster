@@ -51,7 +51,8 @@
 
 # The java implementation to use. By default, this environment
 # variable is REQUIRED on ALL platforms except OS X!
-export JAVA_HOME=/usr/lib/jvm/java-jdk/jre
+# Respect caller's JAVA_HOME (e.g. Hive 3.1.3 sets Java 8); default to mise-managed Java 17.
+export JAVA_HOME="${JAVA_HOME:-${JAVA_17_HOME:-/opt/mise/java-17}}"
 
 # The language environment in which Hadoop runs. Use the English
 # environment to ensure that logs are printed as expected.
@@ -94,6 +95,10 @@ export HADOOP_HEAPSIZE_MIN=256
 # export HADOOP_OPTS="-Djava.net.preferIPv4Stack=true"
 # For Kerberos debugging, an extended option set logs more information
 export HADOOP_OPTS="-Djava.net.preferIPv4Stack=true -Dsun.security.krb5.debug=true -Dsun.security.spnego.debug"
+# Append Java 17 module opens only on Java 9+ (Hive 3.1.3 invokes hadoop under Java 8)
+if [ -f "${JAVA_HOME}/release" ] && ! grep -q 'JAVA_VERSION="1\.8\.' "${JAVA_HOME}/release"; then
+  export HADOOP_OPTS="${HADOOP_OPTS} --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
+fi
 
 # Some parts of the shell code may do special things dependent upon
 # the operating system.  We have to set this here. See the next

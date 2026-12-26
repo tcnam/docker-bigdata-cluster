@@ -189,6 +189,10 @@ fi
 
 # Docker commannds
 
+[tasks."docker:download_runtimes"]
+description = "Pre-download Java 17 and Java 8 tarballs into docker/images/files/ (supports --arch, --java-17, --java-8, --output-dir, --force)"
+run = "./setup_scripts/download_runtimes.sh --arch {{ env.IMAGE_ARCH }} --java-17 {{ env.JAVA_17_VERSION }} --java-8 {{ env.JAVA_8_VERSION }}"
+
 [tasks."docker:rebuild"]
 description = "Build base image with version args"
 run = '''
@@ -204,7 +208,8 @@ docker buildx build \
   --build-arg HIVE_VERSION={{ env.HIVE_VERSION }} \
   --build-arg KYUUBI_VERSION={{ env.KYUUBI_VERSION }} \
   --build-arg AIRFLOW_VERSION={{ env.AIRFLOW_VERSION }} \
-  --build-arg JAVA_VERSION={{ env.JAVA_VERSION }} \
+  --build-arg JAVA_17_VERSION={{ env.JAVA_17_VERSION }} \
+  --build-arg JAVA_8_VERSION={{ env.JAVA_8_VERSION }} \
   --build-arg PYTHON_VERSION={{ env.PYTHON_VERSION }} \
   -t {{ env.hadoop_base_image }} \
   ./docker/images

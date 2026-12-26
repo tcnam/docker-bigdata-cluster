@@ -2,23 +2,24 @@
 FROM --platform=$BUILDPLATFORM almalinux:9-minimal AS builder
 
 # Re-declare your ARGs exactly as before
+ARG TARGETARCH
 ARG HADOOP_VERSION
 ARG SPARK_VERSION
 ARG HIVE_VERSION
 ARG KYUUBI_VERSION
 ARG AIRFLOW_VERSION
-ARG JAVA_VERSION
-ARG PYTHON_VERSION
+ARG JAVA_17_VERSION=temurin-17
+ARG JAVA_8_VERSION=temurin-8
 
 RUN microdnf install -y tar gzip
 
-# Copy your local source files
+# Copy your local source files (Apache archives + pre-downloaded Java runtimes)
 COPY files/ /opt/
 COPY 3rdjars/ /opt/3rdjars/
 COPY krb5/ /opt/krb5/
 COPY requirements.txt /opt/airflow/requirements.txt
 
-# Extract and move to generic paths in one layer
+# Extract Apache services and pre-downloaded Java runtimes to generic paths in one layer
 RUN tar -xvzf /opt/hadoop-${HADOOP_VERSION}.tar.gz -C /opt && \
     mv /opt/hadoop-${HADOOP_VERSION} /opt/hadoop && \
     tar -zxvf /opt/spark-${SPARK_VERSION}-bin-hadoop3.tgz -C /opt && \
@@ -27,6 +28,9 @@ RUN tar -xvzf /opt/hadoop-${HADOOP_VERSION}.tar.gz -C /opt && \
     mv /opt/apache-hive-${HIVE_VERSION}-bin /opt/hive && \
     tar -xvzf /opt/apache-kyuubi-${KYUUBI_VERSION}-bin.tgz -C /opt && \
     mv /opt/apache-kyuubi-${KYUUBI_VERSION}-bin /opt/kyuubi && \
+    mkdir -p /opt/runtimes/java-17 /opt/runtimes/java-8 && \
+    tar -xzf /opt/java-${JAVA_17_VERSION}-linux-${TARGETARCH}.tar.gz --strip-components=1 -C /opt/runtimes/java-17 && \
+    tar -xzf /opt/java-${JAVA_8_VERSION}-linux-${TARGETARCH}.tar.gz --strip-components=1 -C /opt/runtimes/java-8 && \
     # Logic: Move shuffle jar and 3rd party jars here
     cp /opt/spark/yarn/spark-${SPARK_VERSION}-yarn-shuffle.jar /opt/hadoop/share/hadoop/yarn/lib/ && \
     if [ -d /opt/3rdjars/spark ]; then mv /opt/3rdjars/spark/*.jar /opt/spark/jars/; fi && \
@@ -49,18 +53,18 @@ ARG SPARK_VERSION
 ARG HIVE_VERSION
 ARG KYUUBI_VERSION
 ARG AIRFLOW_VERSION
-ARG JAVA_VERSION
-ARG PYTHON_VERSION
+ARG JAVA_17_VERSION=temurin-17
+ARG JAVA_8_VERSION=temurin-8
+ARG PYTHON_VERSION=3.12
 
-# 1. Install Base Tools, Python 3.11, and Adoptium Java 8
+# 1. Install Base Tools, mise, and uv (Java and Python runtimes are managed by mise below)
 RUN microdnf install -y \
-    wget ca-certificates ncurses\
+    wget ca-certificates ncurses \
     net-tools nc snappy \
-    procps-ng psmisc ${JAVA_VERSION}\
+    procps-ng psmisc \
     krb5-server krb5-workstation krb5-libs \
-    python${PYTHON_VERSION} python${PYTHON_VERSION}-devel\
-    shadow-utils sudo tar\
-    # airlfow Required Libraries
+    shadow-utils sudo tar gzip \
+    # airflow / Python C-extension build libraries (e.g., psycopg2)
     yum-utils make gcc openssl-devel bzip2-devel libffi-devel zlib-devel libpq-devel sqlite-devel \
     && \
     microdnf clean all && \
@@ -68,17 +72,32 @@ RUN microdnf install -y \
     curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=/usr/local/bin sh && \
     rm -rf /var/cache/yum /tmp/*
 
-RUN ln -sf /usr/bin/python${PYTHON_VERSION} /usr/bin/python3 && \
-    ln -sf /usr/bin/python${PYTHON_VERSION} /usr/bin/python
+# 2. Manage Java & Python runtimes via mise
+#    - Java 17 (default) & Java 8 (Hive 3.1.3): pre-downloaded tarballs linked offline via mise link
+#    - Python: downloaded & installed by mise at build time for PySpark and Airflow (.venv via uv)
+COPY --from=builder /opt/runtimes /opt/runtimes
 
-# 2. Dynamic Java Path Logic
-# Instead of hardcoding 'amd64', we find where it was installed
-RUN JAVA_PATH=$(ls -d /usr/lib/jvm/${JAVA_VERSION}*) && \
-    ln -s "${JAVA_PATH}" /usr/lib/jvm/java-jdk
+ENV MISE_DATA_DIR=/opt/mise \
+    MISE_CONFIG_DIR=/etc/mise \
+    MISE_TRUSTED_CONFIG_PATHS=/opt/hive:/etc/mise
 
-ENV JAVA_HOME=/usr/lib/jvm/java-jdk/jre \
-    JRE_HOME=/usr/lib/jvm/java-jdk/jre
-ENV PATH=${JAVA_HOME}/bin:${JRE_HOME}/bin:$PATH
+RUN mkdir -p "${MISE_DATA_DIR}" "${MISE_CONFIG_DIR}" && \
+    mise link "java@${JAVA_17_VERSION}" /opt/runtimes/java-17 && \
+    mise link "java@${JAVA_8_VERSION}" /opt/runtimes/java-8 && \
+    MISE_CACHE_DIR=/tmp/mise-cache mise install "python@${PYTHON_VERSION}" && \
+    printf '[tools]\njava = "%s"\npython = "%s"\n' "${JAVA_17_VERSION}" "${PYTHON_VERSION}" > "${MISE_CONFIG_DIR}/config.toml" && \
+    mise reshim && \
+    ln -sfn "$(mise where java@${JAVA_17_VERSION})" /opt/mise/java-17 && \
+    ln -sfn "$(mise where java@${JAVA_8_VERSION})" /opt/mise/java-8 && \
+    ln -sfn "$(mise where python@${PYTHON_VERSION})" /opt/mise/python && \
+    chmod -R a+rX /opt/runtimes "${MISE_DATA_DIR}" "${MISE_CONFIG_DIR}" && \
+    rm -rf /tmp/mise-cache /tmp/*
+
+ENV JAVA_17_HOME=/opt/mise/java-17 \
+    JAVA_8_HOME=/opt/mise/java-8 \
+    JAVA_HOME=/opt/mise/java-17 \
+    PYTHON_HOME=/opt/mise/python
+ENV PATH=${MISE_DATA_DIR}/shims:${JAVA_HOME}/bin:${PYTHON_HOME}/bin:$PATH
 
 # 3. Copy extracted folders from Builder (The .tar.gz files stay behind)
 COPY --from=builder /opt/hadoop /opt/hadoop
@@ -88,6 +107,9 @@ COPY --from=builder /opt/kyuubi /opt/kyuubi
 COPY --from=builder /opt/krb5/* /var/kerberos/krb5kdc/
 COPY --from=builder /opt/airflow/requirements.txt /opt/airflow/requirements.txt
 
+# Pin Hive directory to Java 8 via mise for interactive/shell invocations inside /opt/hive
+RUN printf '[tools]\njava = "%s"\n' "${JAVA_8_VERSION}" > /opt/hive/.mise.toml
+
 
 
 # 4. Consolidate Environment Variables
@@ -96,8 +118,8 @@ ENV HADOOP_HOME=/opt/hadoop \
     HIVE_HOME=/opt/hive \
     AIRFLOW_HOME=/opt/airflow \
     AIRFLOW_CONFIG=/opt/airflow/config/airflow.cfg \
-    PYSPARK_PYTHON=/usr/bin/python3 \
-    PYSPARK_DRIVER_PYTHON=/usr/bin/python3 \
+    PYSPARK_PYTHON=/opt/mise/python/bin/python3 \
+    PYSPARK_DRIVER_PYTHON=/opt/mise/python/bin/python3 \
     KRB5_CONFIG=/etc/krb5.conf \
     KRB5_KDC_PROFILE=/etc/krb5kdc/kdc.conf \
     HDFS_NAMENODE_USER=hdfs \
@@ -150,7 +172,7 @@ RUN groupadd hadoop && \
 RUN mkdir -p /etc/profile.d && \
     env | while IFS='=' read -r k v; do \
       case "$k" in \
-        JAVA_*|JRE_*|HADOOP_*|SPARK_*|HIVE_*|KYUUBI_*|AIRFLOW_*|PYSPARK_*|KRB5_*|HDFS_*|YARN_*|POSTGRES_*|LD_LIBRARY_PATH|PATH) \
+        MISE_*|JAVA_*|PYTHON_*|HADOOP_*|SPARK_*|HIVE_*|KYUUBI_*|AIRFLOW_*|PYSPARK_*|KRB5_*|HDFS_*|YARN_*|POSTGRES_*|LD_LIBRARY_PATH|PATH) \
           printf "export %s='%s'\n" "$k" "$v" ;; \
       esac; \
     done > /etc/profile.d/bigdata.sh
@@ -160,8 +182,8 @@ RUN mkdir -p /etc/profile.d && \
 USER airflow
 WORKDIR /opt/airflow
 
-RUN uv init && \
-    uv add --no-cache -r /opt/airflow/requirements.txt
+RUN UV_PYTHON_DOWNLOADS=never uv init --python "${PYTHON_HOME}/bin/python3" && \
+    UV_PYTHON_DOWNLOADS=never uv add --no-cache --python "${PYTHON_HOME}/bin/python3" -r /opt/airflow/requirements.txt
 
 
 # RUN python3 -m venv venv && \
