@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import re
 import ssl
 import sys
 import time
@@ -226,6 +227,20 @@ class KyuubiRestClient:
             self.close_operation(op_id)
 
 
+def rewrite_sql_database(sql_text: str, source_db: str, target_db: str) -> str:
+    """Replace references to source_db (DDL/USE/qualified tables) with target_db for parallel isolation."""
+    if not target_db or target_db == source_db:
+        return sql_text
+    escaped = re.escape(source_db)
+    sql_text = re.sub(
+        rf"(?i)(\b(?:DATABASE|SCHEMA|EXISTS|USE)\s+){escaped}\b",
+        rf"\g<1>{target_db}",
+        sql_text,
+    )
+    sql_text = re.sub(rf"\b{escaped}(?=\.)", target_db, sql_text)
+    return sql_text
+
+
 def run_sql_file(
     sql_path: str | Path,
     kyuubi_url: str = "http://gateway:10099",
@@ -234,12 +249,18 @@ def run_sql_file(
     verify_ssl: bool = True,
     poll_interval: float = 2.0,
     session_configs: dict[str, str] | None = None,
+    source_db: str = "raw",
+    target_db: str | None = None,
 ) -> dict[str, Any]:
     path = Path(sql_path)
     if not path.is_file():
         raise FileNotFoundError(f"SQL file not found: {path}")
 
-    statements = split_sql_statements(path.read_text(encoding="utf-8"))
+    sql_text = path.read_text(encoding="utf-8")
+    if target_db:
+        sql_text = rewrite_sql_database(sql_text, source_db=source_db, target_db=target_db)
+
+    statements = split_sql_statements(sql_text)
     if not statements:
         raise ValueError(f"No SQL statements found in {path}")
 

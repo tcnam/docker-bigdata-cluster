@@ -63,7 +63,7 @@ docker-bigdata-cluster/
 ├── docker/
 │   ├── compose/
 │   │   ├── docker-compose-local.yml        # Single-worker local stack (includes monitoring, Airflow & Nginx)
-│   │   ├── docker-compose-cluster.yml      # Multi-node cluster stack (3 workers + dedicated daemons)
+│   │   ├── docker-compose-cluster.yml      # Multi-node cluster stack (3 workers + dedicated daemons, includes monitoring, Airflow & Nginx)
 │   │   ├── docker-compose-monitoring.yml   # cAdvisor + Prometheus + Grafana (bind-mounted to ./services/)
 │   │   ├── docker-compose-airflow.yml      # Airflow 3.3.2 CeleryExecutor stack (hadoop_base + Redis 7.2)
 │   │   └── docker-compose-nginx.yml        # Nginx reverse proxy (*.localhost routing & UI portal on :80)
@@ -75,7 +75,7 @@ docker-bigdata-cluster/
 ├── conf/
 │   ├── local/                          # Hadoop, Spark, Hive, Kyuubi, Airflow, Kerberos configs (local mode)
 │   │   └── airflow/                    # Minimal active airflow.cfg & full reference airflow_template.cfg
-│   ├── cluster/                        # Hadoop, Spark, Hive, Kyuubi, Kerberos configs (cluster mode)
+│   ├── cluster/                        # Hadoop, Spark, Hive, Kyuubi, Airflow, Kerberos configs (cluster mode)
 │   ├── monitoring/                     # Prometheus scrape configs & Grafana provisioned dashboard
 │   └── nginx/                          # Nginx reverse proxy configs (nginx-local.conf, nginx-cluster.conf)
 ├── setup_scripts/
@@ -84,9 +84,10 @@ docker-bigdata-cluster/
 │   ├── entrypoint_cluster.sh           # Service bootstrap for cluster mode
 │   └── metastore/db_init.sql           # Postgres initialization (creates Hive metastore & Airflow DBs/roles)
 ├── test_scripts/
-│   ├── kyuubi_runner.py                # Stdlib Python Kyuubi REST API SQL runner (CLI & Airflow)
+│   ├── kyuubi_runner.py                # Stdlib Python Kyuubi REST API SQL runner (CLI & Airflow, with DB isolation)
 │   ├── sparksql_iceberg.sql            # End-to-end Iceberg SQL benchmark (joins + windowing)
-│   └── sparksql_delta.sql              # End-to-end Delta Lake SQL test
+│   ├── sparksql_delta.sql              # End-to-end Delta Lake SQL test
+│   └── test_dags/                      # Tracked Airflow 3 stress-test DAGs (stress_iceberg_dag_1..6 + stress_iceberg_run_all)
 └── services/                           # Persistent bind-mounted data, logs & Airflow DAGs/plugins [gitignored]
 ```
 
@@ -116,16 +117,28 @@ All core stacks attach to a user-defined `hadoop_network` Docker bridge network 
 | `grafana` | `256M` | Dashboards (`https://grafana.localhost`) |
 | `nginx` | `128M` | HTTPS reverse proxy & UI portal (`https://localhost` and `https://*.localhost`) |
 
-### Cluster Stack (`docker/compose/docker-compose-cluster.yml`)
+### Cluster Stack (`docker/compose/docker-compose-cluster.yml` — includes `docker-compose-monitoring.yml`, `docker-compose-airflow.yml`, and `docker-compose-nginx.yml`)
 | Container (DNS Name) | Memory Limit (`.env`) | Daemons / Role |
 | :--- | :--- | :--- |
 | `namenode` | `1536M` | HDFS NameNode |
 | `resourcemanager` | `1536M` | YARN ResourceManager |
 | `secondarynamenode` | `1024M` | HDFS SecondaryNameNode |
 | `historyserver` | `1024M` | Spark History Server & MapReduce History Server |
-| `worker1`–`worker3` | `5632M` each | HDFS DataNode + YARN NodeManager (`4096M` / `3` vcores) |
-| `metastore` | `512M` | PostgreSQL 13 (Hive Metastore DB) |
+| `worker1`–`worker3` | `5632M` each | HDFS DataNode + YARN NodeManager (`4096M` / `4` vcores) |
+| `metastore` | `512M` | PostgreSQL 13 (shared DB for Hive `metastore` & Airflow `airflow`) |
 | `sparkgateway` | `1024M` | Hive Metastore (`256m`) + Kyuubi Server (`384m`) |
+| `redis` | `256M` | Redis 7.2 (Celery message broker) |
+| `airflow-init` | `512M` | One-shot init (`airflow db migrate` & `/opt/airflow` dir ownership; exits on completion) |
+| `airflow-apiserver` | `1024M` | Airflow 3 Web UI, Core REST API & Execution API (`:8080`) |
+| `airflow-scheduler` | `1536M` | Schedules DAG runs & dispatches Celery tasks |
+| `airflow-dag-processor` | `512M` | Standalone Airflow 3 DAG file parser (`refresh_interval = 10s`) |
+| `airflow-triggerer` | `512M` | Executes deferrable async tasks & sensors |
+| `airflow-worker` | `2048M` | Celery worker (mounts cluster Hadoop & Spark configs for cluster job submission) |
+| `airflow-flower` | `256M` | Celery Flower monitoring UI (`:5555`) |
+| `cadvisor` | `256M` | Docker container metrics |
+| `prometheus` | `512M` | Metrics scraping & TSDB (`7d` retention, `prometheus-cluster.yml`) |
+| `grafana` | `256M` | Dashboards (`https://grafana.localhost`) |
+| `nginx` | `128M` | HTTPS reverse proxy & UI portal (`https://localhost` and `https://*.localhost`) |
 
 ---
 
@@ -143,8 +156,8 @@ All Web UIs are served over **HTTPS** through Nginx on port `443` (port `80` red
 | **Spark History Server** | `https://spark.historyserver.localhost` | — | `historyserver` | Cluster stack only |
 | **MR History Server** | `https://mr.historyserver.localhost` | — | `historyserver` | Cluster stack only |
 | **Kyuubi REST API** | `https://gateway.localhost` (local) / `https://sparkgateway.localhost` (cluster) | `gateway` | `sparkgateway` | |
-| **Airflow API Server / UI** | `https://airflow-apiserver.localhost` | `airflow-apiserver` | — | Passwordless admin (`SimpleAuthManager`) |
-| **Celery Flower** | `https://airflow-flower.localhost` | `airflow-flower` | — | |
+| **Airflow API Server / UI** | `https://airflow-apiserver.localhost` | `airflow-apiserver` | `airflow-apiserver` | Passwordless admin (`SimpleAuthManager`) |
+| **Celery Flower** | `https://airflow-flower.localhost` | `airflow-flower` | `airflow-flower` | |
 | **Grafana** | `https://grafana.localhost` | `grafana` | `grafana` | Default login: `admin`/`admin` |
 | **Prometheus** | `https://prometheus.localhost` | `prometheus` | `prometheus` | `/targets` for scrape health |
 | **cAdvisor** | `https://cadvisor.localhost` | `cadvisor` | `cadvisor` | Container metrics |
@@ -203,17 +216,24 @@ mise run docker:stop_airflow
 ```
 *(You can also toggle only the monitoring services on the local stack with `mise run docker:start_monitoring` and `mise run docker:stop_monitoring`.)*
 
-### 4. Cluster Mode (3 Workers + Dedicated Master Daemons)
+### 4. Cluster Mode (3 Workers + Dedicated Master Daemons + Monitoring + Airflow + Nginx)
 ```bash
-# Create bind-mount directories under ./services/cluster/
+# Create bind-mount directories under ./services/cluster/ (including airflow_share/{dags,logs,plugins} and nginx/{logs,html,cache})
 mise run cluster_credir
 
-# Start core cluster
+# Generate local TLS cert for Nginx HTTPS (*.localhost) — uses mkcert if installed, otherwise openssl
+mise run gen_ssl
+
+# Start full cluster stack (Hadoop, Spark/Kyuubi, Postgres metastore, Airflow 3.3.2, Monitoring, and Nginx)
 mise run docker:start_cluster_d
 
-# Optionally start monitoring and/or Nginx reverse proxy attached to the cluster network
+# Toggle only Monitoring, Airflow, or Nginx services on the cluster stack
 mise run docker:start_monitoring_cluster
+mise run docker:stop_monitoring_cluster
+mise run docker:start_airflow_cluster
+mise run docker:stop_airflow_cluster
 mise run docker:start_nginx_cluster
+mise run docker:stop_nginx_cluster
 
 # Stop cluster
 mise run docker:stop_cluster
@@ -221,16 +241,16 @@ mise run docker:stop_cluster
 
 ---
 
-## Airflow 3 Orchestration (Local Stack)
+## Airflow 3 Orchestration (Local & Cluster Stacks)
 
-Airflow `3.3.2` is integrated into `docker/compose/docker-compose-local.yml` via `include: docker-compose-airflow.yml` and runs on the same custom `hadoop_base` image as the rest of the cluster:
+Airflow `3.3.2` is integrated into both `docker/compose/docker-compose-local.yml` and `docker/compose/docker-compose-cluster.yml` via `include: docker-compose-airflow.yml` (parameterized by `AIRFLOW_ENV=local|cluster`) and runs on the same custom `hadoop_base` image as the rest of the cluster:
 
-- **Unified Image & Cluster Access:** Every Airflow container uses `${hadoop_base_image}` with Airflow `3.3.2` installed in `/opt/airflow/.venv` via `uv`. `airflow-worker` mounts `./conf/local/hadoop` (`/opt/hadoop/etc/hadoop`) and `./conf/local/spark` (`/opt/spark/conf`) read-only, allowing tasks to invoke `spark-submit`, `hdfs`, or `pyspark==3.5.5` directly against the local Hadoop/YARN cluster and Kyuubi gateway.
+- **Unified Image & Cluster Access:** Every Airflow container uses `${hadoop_base_image}` with Airflow `3.3.2` installed in `/opt/airflow/.venv` via `uv` (backed by `mise`-managed Python `3.12`). `airflow-worker` mounts `./test_scripts` (`/opt/airflow/test_scripts`), `./conf/${AIRFLOW_ENV}/hadoop` (`/opt/hadoop/etc/hadoop`), and `./conf/${AIRFLOW_ENV}/spark` (`/opt/spark/conf`) read-only, allowing tasks to invoke `spark-submit`, `hdfs`, `pyspark==3.5.5`, or `kyuubi_runner.py` directly against the active stack.
 - **Shared PostgreSQL Metadata DB:** Rather than running a second Postgres container, Airflow connects to the existing `metastore:5432` (`postgres:13-alpine`) container using the dedicated `airflow` role and `airflow` database (`sql_alchemy_conn` and Celery `result_backend`), provisioned automatically on first boot by [`setup_scripts/metastore/db_init.sql`](setup_scripts/metastore/db_init.sql).
-  > **Note for existing local setups:** Postgres only runs `/docker-entrypoint-initdb.d/db_init.sql` when `./services/local/metastore` is empty. If you are upgrading an existing `./services/local/metastore` directory created before Airflow was added, either reset it (`mise run local_deldir && mise run local_credir`) or manually execute the Airflow `CREATE ROLE` / `CREATE DATABASE` statements from `setup_scripts/metastore/db_init.sql` against `metastore`.
+  > **Note for existing setups:** Postgres only runs `/docker-entrypoint-initdb.d/db_init.sql` when `./services/{local,cluster}/metastore` is empty. If you are upgrading an existing metastore directory created before Airflow was added, either reset it (`mise run local_deldir && mise run local_credir` or `mise run cluster_deldir && mise run cluster_credir`) or manually execute the Airflow `CREATE ROLE` / `CREATE DATABASE` statements from `setup_scripts/metastore/db_init.sql` against `metastore`.
 - **Airflow 3 Architecture & Execution API:** Uses `CeleryExecutor` with Redis `7.2` (`redis://:@redis:6379/0`) and separates `airflow-apiserver` (`:8080`), `airflow-scheduler`, `airflow-dag-processor`, `airflow-triggerer`, `airflow-worker`, and `airflow-flower` (`:5555`). Workers communicate with the API Server over the Airflow 3 Execution API (`http://airflow-apiserver:8080/execution/`) authenticated with `jwt_secret`, rather than accessing Postgres directly.
-- **Configuration & Auth:** Active minimal settings live in [`conf/local/airflow/airflow.cfg`](conf/local/airflow/airflow.cfg) (with the full default reference in [`conf/local/airflow/airflow_template.cfg`](conf/local/airflow/airflow_template.cfg)). Local auth uses Airflow 3's `SimpleAuthManager` with `simple_auth_manager_all_admins = True` so `http://localhost:8080` signs in as admin automatically without a password prompt.
-- **DAGs, Logs & Plugins:** Bind-mounted to `./services/local/airflow_share/{dags,logs,plugins}` (`load_examples = False`). Place DAG files in `./services/local/airflow_share/dags/` — `airflow-dag-processor` scans for updates every `10s`, and task execution can be monitored in Airflow UI (`http://localhost:8080`) and Celery Flower (`http://localhost:5555`).
+- **Configuration & Auth:** Active minimal settings live in [`conf/local/airflow/airflow.cfg`](conf/local/airflow/airflow.cfg) and [`conf/cluster/airflow/airflow.cfg`](conf/cluster/airflow/airflow.cfg) (with the full default reference in [`conf/local/airflow/airflow_template.cfg`](conf/local/airflow/airflow_template.cfg)). Local auth uses Airflow 3's `SimpleAuthManager` with `simple_auth_manager_all_admins = True` so `https://airflow-apiserver.localhost` signs in as admin automatically without a password prompt.
+- **DAGs, Logs & Plugins:** Bind-mounted to `./services/{local,cluster}/airflow_share/{dags,logs,plugins}` (`load_examples = False`). Tracked sample DAGs live in `test_scripts/test_dags/` — copy them into `./services/{local,cluster}/airflow_share/dags/` and `airflow-dag-processor` scans for updates every `10s`. Task execution can be monitored in Airflow UI (`https://airflow-apiserver.localhost`) and Celery Flower (`https://airflow-flower.localhost`).
 
 ---
 
@@ -269,5 +289,7 @@ You can run SQL scripts either **automatically via Kyuubi REST** or manually via
   mise run kyuubi:run_delta
   mise run kyuubi:run_sql -- ./test_scripts/sparksql_iceberg.sql
   ```
-- **Automated via Airflow 3 DAG:** Open `https://airflow-apiserver.localhost` and trigger the `kyuubi_sparksql_iceberg` DAG (`services/local/airflow_share/dags/kyuubi_iceberg_dag.py`), which executes `/opt/airflow/test_scripts/sparksql_iceberg.sql` against `http://gateway:10099`.
+- **Automated Parallel Stress Test via Airflow 3 DAGs:** Copy `test_scripts/test_dags/stress_iceberg_*.py` into `./services/{local,cluster}/airflow_share/dags/`, then open `https://airflow-apiserver.localhost` and trigger:
+  - **`stress_iceberg_run_all`** ([stress_iceberg_run_all.py](test_scripts/test_dags/stress_iceberg_run_all.py)): triggers all 6 child DAGs (`stress_iceberg_job_1`–`6`) simultaneously using deferrable `TriggerDagRunOperator` tasks.
+  - **`stress_iceberg_job_1`–`6`** ([stress_iceberg_dag_1.py](test_scripts/test_dags/stress_iceberg_dag_1.py)–`6`): each executes `/opt/airflow/test_scripts/sparksql_iceberg.sql` via Kyuubi REST over Nginx (`https://sparkgateway.localhost` on cluster / `https://gateway.localhost` on local, routed via Docker network aliases on `nginx`) using `kyuubi.engine.share.level=CONNECTION` (spawning 6 independent Spark YARN apps) and isolated databases (`stress_raw_1`–`stress_raw_6`).
 - **Manual via BeeLine / JDBC:** Connect to `jdbc:hive2://localhost:10009/default` (user: `spark`), then run [`test_scripts/sparksql_iceberg.sql`](test_scripts/sparksql_iceberg.sql) or [`test_scripts/sparksql_delta.sql`](test_scripts/sparksql_delta.sql).

@@ -804,6 +804,16 @@
             ]
           },
           {
+            id: 'airflow',
+            title: 'Airflow 3 Orchestration',
+            color: 'var(--cat-airflow)',
+            cls: 'cat-airflow',
+            items: [
+              { name: 'Airflow UI & API', desc: 'DAG orchestration, runs & Execution API', subdomain: 'airflow-apiserver', port: 8080, upstream: 'airflow-apiserver:8080', icon: 'airflow', hint: 'SimpleAuth' },
+              { name: 'Celery Flower', desc: 'Real-time Celery worker & task queue monitor', subdomain: 'airflow-flower', port: 5555, upstream: 'airflow-flower:5555', icon: 'flower', hint: 'Celery' }
+            ]
+          },
+          {
             id: 'monitoring',
             title: 'Monitoring & Observability',
             color: 'var(--cat-monitoring)',

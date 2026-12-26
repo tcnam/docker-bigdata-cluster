@@ -33,6 +33,22 @@ check_spark_jars_synced() {
     fi
 }
 
+wait_for_port() {
+    local HOST=$1
+    local PORT=$2
+    until nc -z "$HOST" "$PORT"; do
+        echo "Waiting for $HOST:$PORT..."
+        sleep 2
+    done
+}
+
+wait_for_airflow_migrations() {
+    until su - airflow -c "airflow db check-migrations" > /dev/null 2>&1; do
+        echo "Waiting for Airflow DB migrations to complete..."
+        sleep 3
+    done
+}
+
 NODE_TYPE=$1
 
 echo "NODE TYPE: $NODE_TYPE"
@@ -269,6 +285,48 @@ elif [ "$NODE_TYPE" == "edgenode" ]; then
         echo "Waiting for HDFS to leave safe mode..."
         sleep 3
     done
+
+elif [ "$NODE_TYPE" == "airflow_init" ]; then
+    wait_for_port "metastore" 5432
+    mkdir -p /opt/airflow/{dags,logs,plugins,config}
+    chown -R airflow:hadoop /opt/airflow/{dags,logs,plugins,config}
+
+    echo "Running Airflow DB migration against metastore:5432..."
+    su - airflow -c "airflow db migrate"
+    echo "Airflow DB initialization complete."
+    exit 0
+
+elif [ "$NODE_TYPE" == "airflow_apiserver" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow api-server"
+
+elif [ "$NODE_TYPE" == "airflow_scheduler" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow scheduler"
+
+elif [ "$NODE_TYPE" == "airflow_dag_processor" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow dag-processor"
+
+elif [ "$NODE_TYPE" == "airflow_triggerer" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow triggerer"
+
+elif [ "$NODE_TYPE" == "airflow_worker" ]; then
+    wait_for_port "metastore" 5432
+    wait_for_port "redis" 6379
+    wait_for_port "airflow-apiserver" 8080
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow celery worker"
+
+elif [ "$NODE_TYPE" == "airflow_flower" ]; then
+    wait_for_port "redis" 6379
+    wait_for_airflow_migrations
+    exec su - airflow -c "AIRFLOW_ENV=cluster airflow celery flower"
 else
     echo "Unknown NODE_TYPE: $NODE_TYPE"
     exit 1

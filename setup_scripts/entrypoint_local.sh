@@ -222,34 +222,34 @@ elif [ "$NODE_TYPE" == "airflow_init" ]; then
 elif [ "$NODE_TYPE" == "airflow_apiserver" ]; then
     wait_for_port "metastore" 5432
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow api-server"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow api-server"
 
 elif [ "$NODE_TYPE" == "airflow_scheduler" ]; then
     wait_for_port "metastore" 5432
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow scheduler"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow scheduler"
 
 elif [ "$NODE_TYPE" == "airflow_dag_processor" ]; then
     wait_for_port "metastore" 5432
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow dag-processor"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow dag-processor"
 
 elif [ "$NODE_TYPE" == "airflow_triggerer" ]; then
     wait_for_port "metastore" 5432
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow triggerer"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow triggerer"
 
 elif [ "$NODE_TYPE" == "airflow_worker" ]; then
     wait_for_port "metastore" 5432
     wait_for_port "redis" 6379
     wait_for_port "airflow-apiserver" 8080
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow celery worker"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow celery worker"
 
 elif [ "$NODE_TYPE" == "airflow_flower" ]; then
     wait_for_port "redis" 6379
     wait_for_airflow_migrations
-    exec su - airflow -c "airflow celery flower"
+    exec su - airflow -c "AIRFLOW_ENV=local airflow celery flower"
 else
     echo "Unknown NODE_TYPE: $NODE_TYPE"
     exit 1

@@ -10,43 +10,45 @@ IMAGE_ARCH = "{% if os() == 'macos' %}arm64{% else %}amd64{% endif %}"
 description = "Create service directories"
 run = '''
 {% if os() == "windows" %}
-{% set dirs = [
-  ".\\services\\cluster\\namenode",
-  ".\\services\\cluster\\secondarynamenode",
-  ".\\services\\cluster\\resourcemanager",
-  ".\\services\\cluster\\worker1",
-  ".\\services\\cluster\\worker2",
-  ".\\services\\cluster\\worker3",
-  ".\\services\\cluster\\historyserver",
-  ".\\services\\cluster\\metastore",
-  ".\\services\\cluster\\sparkgateway",
-  ".\\services\\cluster\\krb5kdc",
-  ".\\services\\cluster\\prometheus",
-  ".\\services\\cluster\\grafana",
-  ".\\services\\cluster\\nginx\\logs",
-  ".\\services\\cluster\\nginx\\html",
-  ".\\services\\cluster\\nginx\\cache"
-] %}
-mkdir {{ dirs | join(" ") }}
+mkdir \
+  .\\services\\cluster\\namenode \
+  .\\services\\cluster\\secondarynamenode \
+  .\\services\\cluster\\resourcemanager \
+  .\\services\\cluster\\worker1 \
+  .\\services\\cluster\\worker2 \
+  .\\services\\cluster\\worker3 \
+  .\\services\\cluster\\historyserver \
+  .\\services\\cluster\\metastore \
+  .\\services\\cluster\\sparkgateway \
+  .\\services\\cluster\\krb5kdc \
+  .\\services\\cluster\\airflow_share\\logs \
+  .\\services\\cluster\\airflow_share\\dags \
+  .\\services\\cluster\\airflow_share\\plugins \
+  .\\services\\cluster\\prometheus \
+  .\\services\\cluster\\grafana \
+  .\\services\\cluster\\nginx\\logs \
+  .\\services\\cluster\\nginx\\html \
+  .\\services\\cluster\\nginx\\cache
 {% else %}
-{% set dirs = [
-  "./services/cluster/namenode",
-  "./services/cluster/secondarynamenode",
-  "./services/cluster/resourcemanager",
-  "./services/cluster/worker1",
-  "./services/cluster/worker2",
-  "./services/cluster/worker3",
-  "./services/cluster/historyserver",
-  "./services/cluster/metastore",
-  "./services/cluster/sparkgateway",
-  "./services/cluster/krb5kdc",
-  "./services/cluster/prometheus",
-  "./services/cluster/grafana",
-  "./services/cluster/nginx/logs",
-  "./services/cluster/nginx/html",
-  "./services/cluster/nginx/cache"
-] %}
-mkdir -p {{ dirs | join(" ") }}
+mkdir -p \
+  ./services/cluster/namenode \
+  ./services/cluster/secondarynamenode \
+  ./services/cluster/resourcemanager \
+  ./services/cluster/worker1 \
+  ./services/cluster/worker2 \
+  ./services/cluster/worker3 \
+  ./services/cluster/historyserver \
+  ./services/cluster/metastore \
+  ./services/cluster/sparkgateway \
+  ./services/cluster/krb5kdc \
+  ./services/cluster/airflow_share/logs \
+  ./services/cluster/airflow_share/dags \
+  ./services/cluster/airflow_share/plugins \
+  ./services/cluster/prometheus \
+  ./services/cluster/grafana \
+  ./services/cluster/nginx/logs \
+  ./services/cluster/nginx/html \
+  ./services/cluster/nginx/cache
 {% endif %}
 '''
 
@@ -54,39 +56,41 @@ mkdir -p {{ dirs | join(" ") }}
 description = "Remove service directories"
 run = '''
 {% if os() == "windows" %}
-{% set dirs = [
-  ".\\services\\cluster\\namenode",
-  ".\\services\\cluster\\secondarynamenode",
-  ".\\services\\cluster\\resourcemanager",
-  ".\\services\\cluster\\worker1",
-  ".\\services\\cluster\\worker2",
-  ".\\services\\cluster\\worker3",
-  ".\\services\\cluster\\historyserver",
-  ".\\services\\cluster\\metastore",
-  ".\\services\\cluster\\sparkgateway",
-  ".\\services\\cluster\\krb5kdc",
-  ".\\services\\cluster\\prometheus",
-  ".\\services\\cluster\\grafana",
-  ".\\services\\cluster\\nginx"
-] %}
-rmdir /S /Q {{ dirs | join(" ") }}
+rmdir /S /Q \
+  .\\services\\cluster\\namenode \
+  .\\services\\cluster\\secondarynamenode \
+  .\\services\\cluster\\resourcemanager \
+  .\\services\\cluster\\worker1 \
+  .\\services\\cluster\\worker2 \
+  .\\services\\cluster\\worker3 \
+  .\\services\\cluster\\historyserver \
+  .\\services\\cluster\\metastore \
+  .\\services\\cluster\\sparkgateway \
+  .\\services\\cluster\\krb5kdc \
+  .\\services\\cluster\\airflow_share\\logs \
+  .\\services\\cluster\\airflow_share\\dags \
+  .\\services\\cluster\\airflow_share\\plugins \
+  .\\services\\cluster\\prometheus \
+  .\\services\\cluster\\grafana \
+  .\\services\\cluster\\nginx
 {% else %}
-{% set dirs = [
-  "./services/cluster/namenode",
-  "./services/cluster/secondarynamenode",
-  "./services/cluster/resourcemanager",
-  "./services/cluster/worker1",
-  "./services/cluster/worker2",
-  "./services/cluster/worker3",
-  "./services/cluster/historyserver",
-  "./services/cluster/metastore",
-  "./services/cluster/sparkgateway",
-  "./services/cluster/krb5kdc",
-  "./services/cluster/prometheus",
-  "./services/cluster/grafana",
-  "./services/cluster/nginx"
-] %}
-rm -rf {{ dirs | join(" ") }}
+rm -rf \
+  ./services/cluster/namenode \
+  ./services/cluster/secondarynamenode \
+  ./services/cluster/resourcemanager \
+  ./services/cluster/worker1 \
+  ./services/cluster/worker2 \
+  ./services/cluster/worker3 \
+  ./services/cluster/historyserver \
+  ./services/cluster/metastore \
+  ./services/cluster/sparkgateway \
+  ./services/cluster/krb5kdc \
+  ./services/cluster/airflow_share/logs \
+  ./services/cluster/airflow_share/dags \
+  ./services/cluster/airflow_share/plugins \
+  ./services/cluster/prometheus \
+  ./services/cluster/grafana \
+  ./services/cluster/nginx
 {% endif %}
 '''
 
@@ -223,16 +227,16 @@ run = "docker push --platform {{ env.DOCKER_PLATFORM }} {{ env.hadoop_base_image
 
 
 [tasks."docker:start_cluster"]
-description = "Start the Hadoop cluster"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up"
+description = "Start the Hadoop cluster (includes monitoring, Airflow & Nginx)"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up"
 
 [tasks."docker:start_cluster_d"]
-description = "Start the Hadoop cluster in detached mode"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d"
+description = "Start the Hadoop cluster in detached mode (includes monitoring, Airflow & Nginx)"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d"
 
 [tasks."docker:stop_cluster"]
 description = "Stop the Hadoop cluster and remove volumes"
-run = "docker compose -p cluster down -v"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster down -v"
 
 [tasks."docker:start_local"]
 description = "Start the local container"
@@ -247,8 +251,12 @@ description = "Start only the monitoring services on the local stack"
 run = "MONITORING_ENV=local PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-local.yml docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
 
 [tasks."docker:start_monitoring_cluster"]
-description = "Start monitoring stack (cAdvisor, Prometheus, Grafana) on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -f docker/compose/docker-compose-monitoring.yml -p cluster up -d cadvisor prometheus grafana"
+description = "Start only the monitoring services (cAdvisor, Prometheus, Grafana) on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d cadvisor prometheus grafana"
+
+[tasks."docker:stop_monitoring_cluster"]
+description = "Stop only the monitoring services on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop cadvisor prometheus grafana"
 
 [tasks."docker:stop_monitoring"]
 description = "Stop only the monitoring services on the local stack"
@@ -262,13 +270,25 @@ run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml
 description = "Stop only the Airflow services on the local stack"
 run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
 
+[tasks."docker:start_airflow_cluster"]
+description = "Start only the Airflow services (plus metastore & redis) on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."docker:stop_airflow_cluster"]
+description = "Stop only the Airflow services on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
 [tasks."docker:start_nginx"]
 description = "Start only the Nginx reverse proxy on the local stack"
 run = "NGINX_ENV=local NGINX_CONFIG=../../conf/nginx/nginx-local.conf docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d nginx"
 
 [tasks."docker:start_nginx_cluster"]
-description = "Start the Nginx reverse proxy on the cluster stack"
-run = "NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -f docker/compose/docker-compose-nginx.yml -p cluster up -d nginx"
+description = "Start only the Nginx reverse proxy on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d nginx"
+
+[tasks."docker:stop_nginx_cluster"]
+description = "Stop only the Nginx reverse proxy on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop nginx"
 
 [tasks."docker:stop_nginx"]
 description = "Stop only the Nginx reverse proxy on the local stack"

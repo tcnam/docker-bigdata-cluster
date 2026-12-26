@@ -19,7 +19,10 @@ services:
           memory: ${nginx_memory:-128M}
     restart: unless-stopped
     networks:
-      - hadoop_network
+      hadoop_network:
+        aliases:
+          - gateway.localhost
+          - sparkgateway.localhost
 
 volumes:
   nginx_logs:

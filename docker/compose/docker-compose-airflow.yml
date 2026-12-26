@@ -1,14 +1,16 @@
 x-airflow-common: &airflow-common
   image: ${hadoop_base_image}
   user: root
+  environment:
+    AIRFLOW_ENV: ${AIRFLOW_ENV:-local}
   volumes:
     - airflow_dags:/opt/airflow/dags
     - airflow_logs:/opt/airflow/logs
     - airflow_plugins:/opt/airflow/plugins
     - config_airflow:/opt/airflow/config
     - ../../test_scripts:/opt/airflow/test_scripts:ro
-    - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
-    - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+    - ../../conf/${AIRFLOW_ENV:-local}/krb5/krb5.conf:/etc/krb5.conf:ro
+    - ../../setup_scripts/entrypoint_${AIRFLOW_ENV:-local}.sh:/entrypoint.sh
   networks:
     - hadoop_network
 
@@ -37,7 +39,7 @@ services:
     <<: *airflow-common
     container_name: airflow-init
     hostname: airflow-init
-    entrypoint: ["/entrypoint_local.sh", "airflow_init"]
+    entrypoint: ["/entrypoint.sh", "airflow_init"]
     depends_on:
       redis:
         condition: service_healthy
@@ -51,7 +53,7 @@ services:
     <<: *airflow-common
     container_name: airflow-apiserver
     hostname: airflow-apiserver
-    entrypoint: ["/entrypoint_local.sh", "airflow_apiserver"]
+    entrypoint: ["/entrypoint.sh", "airflow_apiserver"]
     # ports:
     #   - "8080:8080" # Airflow Web UI & Core/Execution API (proxied via Nginx)
     healthcheck:
@@ -75,7 +77,7 @@ services:
     <<: *airflow-common
     container_name: airflow-scheduler
     hostname: airflow-scheduler
-    entrypoint: ["/entrypoint_local.sh", "airflow_scheduler"]
+    entrypoint: ["/entrypoint.sh", "airflow_scheduler"]
     depends_on:
       redis:
         condition: service_healthy
@@ -91,7 +93,7 @@ services:
     <<: *airflow-common
     container_name: airflow-dag-processor
     hostname: airflow-dag-processor
-    entrypoint: ["/entrypoint_local.sh", "airflow_dag_processor"]
+    entrypoint: ["/entrypoint.sh", "airflow_dag_processor"]
     depends_on:
       redis:
         condition: service_healthy
@@ -107,7 +109,7 @@ services:
     <<: *airflow-common
     container_name: airflow-triggerer
     hostname: airflow-triggerer
-    entrypoint: ["/entrypoint_local.sh", "airflow_triggerer"]
+    entrypoint: ["/entrypoint.sh", "airflow_triggerer"]
     depends_on:
       redis:
         condition: service_healthy
@@ -123,17 +125,17 @@ services:
     <<: *airflow-common
     container_name: airflow-worker
     hostname: airflow-worker
-    entrypoint: ["/entrypoint_local.sh", "airflow_worker"]
+    entrypoint: ["/entrypoint.sh", "airflow_worker"]
     volumes:
       - airflow_dags:/opt/airflow/dags
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
       - config_airflow:/opt/airflow/config
-      - ../../test_scripts/test_dags:/opt/airflow/test_scripts:ro
-      - ../../conf/local/hadoop:/opt/hadoop/etc/hadoop:ro
-      - ../../conf/local/spark:/opt/spark/conf:ro
-      - ../../conf/local/krb5/krb5.conf:/etc/krb5.conf:ro
-      - ../../setup_scripts/entrypoint_local.sh:/entrypoint_local.sh
+      - ../../test_scripts:/opt/airflow/test_scripts:ro
+      - ../../conf/${AIRFLOW_ENV:-local}/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ../../conf/${AIRFLOW_ENV:-local}/spark:/opt/spark/conf:ro
+      - ../../conf/${AIRFLOW_ENV:-local}/krb5/krb5.conf:/etc/krb5.conf:ro
+      - ../../setup_scripts/entrypoint_${AIRFLOW_ENV:-local}.sh:/entrypoint.sh
     depends_on:
       redis:
         condition: service_healthy
@@ -151,7 +153,7 @@ services:
     <<: *airflow-common
     container_name: airflow-flower
     hostname: airflow-flower
-    entrypoint: ["/entrypoint_local.sh", "airflow_flower"]
+    entrypoint: ["/entrypoint.sh", "airflow_flower"]
     # ports:
     #   - "5555:5555" # Celery Flower UI (proxied via Nginx)
     depends_on:
@@ -171,25 +173,25 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ../../services/local/airflow_share/dags
+      device: ../../services/${AIRFLOW_ENV:-local}/airflow_share/dags
   airflow_logs:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ../../services/local/airflow_share/logs
+      device: ../../services/${AIRFLOW_ENV:-local}/airflow_share/logs
   airflow_plugins:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ../../services/local/airflow_share/plugins
+      device: ../../services/${AIRFLOW_ENV:-local}/airflow_share/plugins
   config_airflow:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: ../../conf/local/airflow
+      device: ../../conf/${AIRFLOW_ENV:-local}/airflow
 
 networks:
   hadoop_network:
