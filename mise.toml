@@ -6,8 +6,12 @@ _.python.venv = { path = ".venv", create = false }
 DOCKER_PLATFORM = "{% if os() == 'macos' %}linux/arm64{% else %}linux/amd64{% endif %}"
 IMAGE_ARCH = "{% if os() == 'macos' %}arm64{% else %}amd64{% endif %}"
 
-[tasks.cluster_credir]
-description = "Create service directories"
+# ==============================================================================
+# Cluster Stack Tasks (cluster:*)
+# ==============================================================================
+
+[tasks."cluster:credir"]
+description = "Create cluster service directories"
 run = '''
 {% if os() == "windows" %}
 mkdir \
@@ -52,8 +56,8 @@ mkdir -p \
 {% endif %}
 '''
 
-[tasks.cluster_deldir]
-description = "Remove service directories"
+[tasks."cluster:deldir"]
+description = "Remove cluster service directories"
 run = '''
 {% if os() == "windows" %}
 rmdir /S /Q \
@@ -94,8 +98,61 @@ rm -rf \
 {% endif %}
 '''
 
-[tasks.local_credir]
-description = "Create service directories"
+[tasks."cluster:prepare_test_dag"]
+description = "Copy tracked test DAGs into cluster Airflow dags folder (./services/cluster/airflow_share/dags)"
+run = '''
+{% if os() == "windows" %}
+mkdir .\\services\\cluster\\airflow_share\\dags 2>nul || exit /b 0
+copy /Y .\\test_scripts\\test_dags\\*.py .\\services\\cluster\\airflow_share\\dags\\
+{% else %}
+mkdir -p ./services/cluster/airflow_share/dags
+cp -f ./test_scripts/test_dags/*.py ./services/cluster/airflow_share/dags/
+ls -lh ./services/cluster/airflow_share/dags/*.py
+{% endif %}
+'''
+
+[tasks."cluster:start"]
+description = "Start the Hadoop cluster (includes monitoring, Airflow & Nginx)"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up"
+
+[tasks."cluster:start_d"]
+description = "Start the Hadoop cluster in detached mode (includes monitoring, Airflow & Nginx)"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d"
+
+[tasks."cluster:stop"]
+description = "Stop the Hadoop cluster and remove volumes"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster down -v"
+
+[tasks."cluster:start_monitoring"]
+description = "Start only the monitoring services (cAdvisor, Prometheus, Grafana) on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d cadvisor prometheus grafana"
+
+[tasks."cluster:stop_monitoring"]
+description = "Stop only the monitoring services on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop cadvisor prometheus grafana"
+
+[tasks."cluster:start_airflow"]
+description = "Start only the Airflow services (plus metastore & redis) on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."cluster:stop_airflow"]
+description = "Stop only the Airflow services on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."cluster:start_nginx"]
+description = "Start only the Nginx reverse proxy on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d nginx"
+
+[tasks."cluster:stop_nginx"]
+description = "Stop only the Nginx reverse proxy on the cluster stack"
+run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop nginx"
+
+# ==============================================================================
+# Local Stack Tasks (local:*)
+# ==============================================================================
+
+[tasks."local:credir"]
+description = "Create local service directories"
 run = '''
 {% if os() == "windows" %}
 mkdir \
@@ -128,8 +185,8 @@ mkdir -p \
 {% endif %}
 '''
 
-[tasks.local_deldir]
-description = "Remove service directories"
+[tasks."local:deldir"]
+description = "Remove local service directories"
 run = '''
 {% if os() == "windows" %}
 rmdir /S /Q \
@@ -157,6 +214,59 @@ rm -rf \
   ./services/local/nginx
 {% endif %}
 '''
+
+[tasks."local:prepare_test_dag"]
+description = "Copy tracked test DAGs into local Airflow dags folder (./services/local/airflow_share/dags)"
+run = '''
+{% if os() == "windows" %}
+mkdir .\\services\\local\\airflow_share\\dags 2>nul || exit /b 0
+copy /Y .\\test_scripts\\test_dags\\*.py .\\services\\local\\airflow_share\\dags\\
+{% else %}
+mkdir -p ./services/local/airflow_share/dags
+cp -f ./test_scripts/test_dags/*.py ./services/local/airflow_share/dags/
+ls -lh ./services/local/airflow_share/dags/*.py
+{% endif %}
+'''
+
+[tasks."local:start"]
+description = "Start the local stack (includes monitoring, Airflow & Nginx)"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up"
+
+[tasks."local:start_d"]
+description = "Start the local stack in detached mode (includes monitoring, Airflow & Nginx)"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d"
+
+[tasks."local:stop"]
+description = "Stop the local stack and remove volumes"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local down -v"
+
+[tasks."local:start_monitoring"]
+description = "Start only the monitoring services on the local stack"
+run = "MONITORING_ENV=local PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-local.yml docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
+
+[tasks."local:stop_monitoring"]
+description = "Stop only the monitoring services on the local stack"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop cadvisor prometheus grafana"
+
+[tasks."local:start_airflow"]
+description = "Start only the Airflow services (plus metastore & redis) on the local stack"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."local:stop_airflow"]
+description = "Stop only the Airflow services on the local stack"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
+
+[tasks."local:start_nginx"]
+description = "Start only the Nginx reverse proxy on the local stack"
+run = "NGINX_ENV=local NGINX_CONFIG=../../conf/nginx/nginx-local.conf docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d nginx"
+
+[tasks."local:stop_nginx"]
+description = "Stop only the Nginx reverse proxy on the local stack"
+run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop nginx"
+
+# ==============================================================================
+# Certificates & Security
+# ==============================================================================
 
 [tasks.gen_jks]
 description = "Generate JKS keystore for Hive"
@@ -191,7 +301,9 @@ else
 fi
 '''
 
-# Docker commannds
+# ==============================================================================
+# Docker Image Build & Maintenance (docker:*)
+# ==============================================================================
 
 [tasks."docker:download_runtimes"]
 description = "Pre-download Java 17 and Java 8 tarballs into docker/images/files/ (supports --arch, --java-17, --java-8, --output-dir, --force)"
@@ -225,76 +337,13 @@ docker system prune -f
 description = "Push image to dockerhub"
 run = "docker push --platform {{ env.DOCKER_PLATFORM }} {{ env.hadoop_base_image }}"
 
+[tasks."docker:clean"]
+description = "Prune unused Docker data"
+run = "docker system prune -f"
 
-[tasks."docker:start_cluster"]
-description = "Start the Hadoop cluster (includes monitoring, Airflow & Nginx)"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up"
-
-[tasks."docker:start_cluster_d"]
-description = "Start the Hadoop cluster in detached mode (includes monitoring, Airflow & Nginx)"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d"
-
-[tasks."docker:stop_cluster"]
-description = "Stop the Hadoop cluster and remove volumes"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster down -v"
-
-[tasks."docker:start_local"]
-description = "Start the local container"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up"
-
-[tasks."docker:stop_local"]
-description = "Stop the local container and remove volumes"
-run = "docker compose -p local down -v"
-
-[tasks."docker:start_monitoring"]
-description = "Start only the monitoring services on the local stack"
-run = "MONITORING_ENV=local PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-local.yml docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d cadvisor prometheus grafana"
-
-[tasks."docker:start_monitoring_cluster"]
-description = "Start only the monitoring services (cAdvisor, Prometheus, Grafana) on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d cadvisor prometheus grafana"
-
-[tasks."docker:stop_monitoring_cluster"]
-description = "Stop only the monitoring services on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop cadvisor prometheus grafana"
-
-[tasks."docker:stop_monitoring"]
-description = "Stop only the monitoring services on the local stack"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop cadvisor prometheus grafana"
-
-[tasks."docker:start_airflow"]
-description = "Start only the Airflow services (plus metastore & redis) on the local stack"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
-
-[tasks."docker:stop_airflow"]
-description = "Stop only the Airflow services on the local stack"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
-
-[tasks."docker:start_airflow_cluster"]
-description = "Start only the Airflow services (plus metastore & redis) on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d metastore redis airflow-init airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
-
-[tasks."docker:stop_airflow_cluster"]
-description = "Stop only the Airflow services on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop redis airflow-apiserver airflow-scheduler airflow-dag-processor airflow-triggerer airflow-worker airflow-flower"
-
-[tasks."docker:start_nginx"]
-description = "Start only the Nginx reverse proxy on the local stack"
-run = "NGINX_ENV=local NGINX_CONFIG=../../conf/nginx/nginx-local.conf docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local up -d nginx"
-
-[tasks."docker:start_nginx_cluster"]
-description = "Start only the Nginx reverse proxy on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster up -d nginx"
-
-[tasks."docker:stop_nginx_cluster"]
-description = "Stop only the Nginx reverse proxy on the cluster stack"
-run = "MONITORING_ENV=cluster PROMETHEUS_CONFIG=../../conf/monitoring/prometheus-cluster.yml AIRFLOW_ENV=cluster NGINX_ENV=cluster NGINX_CONFIG=../../conf/nginx/nginx-cluster.conf docker compose --env-file .env -f docker/compose/docker-compose-cluster.yml -p cluster stop nginx"
-
-[tasks."docker:stop_nginx"]
-description = "Stop only the Nginx reverse proxy on the local stack"
-run = "docker compose --env-file .env -f docker/compose/docker-compose-local.yml -p local stop nginx"
-
-# Kyuubi SQL automation tasks
+# ==============================================================================
+# Kyuubi SQL Automation Tasks (kyuubi:*)
+# ==============================================================================
 
 [tasks."kyuubi:run_iceberg"]
 description = "Open a Kyuubi REST session and execute test_scripts/sparksql_iceberg.sql"
@@ -309,10 +358,5 @@ description = "Execute any SQL file against Kyuubi REST (usage: mise run kyuubi:
 run = "uv run python ./test_scripts/kyuubi_runner.py --url https://gateway.localhost --insecure"
 
 [tasks.storage_usage_info]
-description = "Show storage usgae on wsl"
+description = "Show storage usage on wsl"
 run = "sudo du -h --max-depth=1 -x / | sort -hr"
-
-[tasks."docker:clean"]
-description = "Show storage usgae on wsl"
-run = "docker system prune -f"
-

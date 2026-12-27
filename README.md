@@ -190,53 +190,59 @@ mise run docker:download_runtimes
 mise run docker:rebuild
 ```
 
-### 2. Local Mode (includes Monitoring & Airflow automatically)
+### 2. Local Mode (includes Monitoring, Airflow & Nginx automatically)
 ```bash
 # Create bind-mount directories under ./services/local/ (including airflow_share/{dags,logs,plugins} and nginx/{logs,html,cache})
-mise run local_credir
+mise run local:credir
+
+# Copy tracked Airflow test DAGs into ./services/local/airflow_share/dags/
+mise run local:prepare_test_dag
 
 # Generate local TLS cert for Nginx HTTPS (*.localhost) — uses mkcert if installed, otherwise openssl
 mise run gen_ssl
 
-# Start full local stack: Hadoop, Spark/Kyuubi gateway, Postgres metastore, Airflow 3.3.2, and Monitoring
-mise run docker:start_local
+# Start full local stack: Hadoop, Spark/Kyuubi gateway, Postgres metastore, Airflow 3.3.2, Monitoring, and Nginx
+mise run local:start
 
 # Stop and remove containers & volume bindings (keeps files on disk under ./services/local/)
-mise run docker:stop_local
+mise run local:stop
 ```
 
 ### 3. Airflow Only (without Hadoop/Spark/Monitoring on Local Stack)
 If you only want to develop or test DAGs without starting the full Hadoop/Spark stack:
 ```bash
 # Start metastore (Postgres), redis, and all Airflow 3 services in the background
-mise run docker:start_airflow
+mise run local:start_airflow
 
 # Stop only Redis and Airflow services (leaves metastore and any other running services intact)
-mise run docker:stop_airflow
+mise run local:stop_airflow
 ```
-*(You can also toggle only the monitoring services on the local stack with `mise run docker:start_monitoring` and `mise run docker:stop_monitoring`.)*
+*(You can also toggle only the monitoring or Nginx services on the local stack with `mise run local:start_monitoring`, `mise run local:stop_monitoring`, `mise run local:start_nginx`, and `mise run local:stop_nginx`.)*
 
 ### 4. Cluster Mode (3 Workers + Dedicated Master Daemons + Monitoring + Airflow + Nginx)
 ```bash
 # Create bind-mount directories under ./services/cluster/ (including airflow_share/{dags,logs,plugins} and nginx/{logs,html,cache})
-mise run cluster_credir
+mise run cluster:credir
+
+# Copy tracked Airflow test DAGs into ./services/cluster/airflow_share/dags/
+mise run cluster:prepare_test_dag
 
 # Generate local TLS cert for Nginx HTTPS (*.localhost) — uses mkcert if installed, otherwise openssl
 mise run gen_ssl
 
 # Start full cluster stack (Hadoop, Spark/Kyuubi, Postgres metastore, Airflow 3.3.2, Monitoring, and Nginx)
-mise run docker:start_cluster_d
+mise run cluster:start_d
 
 # Toggle only Monitoring, Airflow, or Nginx services on the cluster stack
-mise run docker:start_monitoring_cluster
-mise run docker:stop_monitoring_cluster
-mise run docker:start_airflow_cluster
-mise run docker:stop_airflow_cluster
-mise run docker:start_nginx_cluster
-mise run docker:stop_nginx_cluster
+mise run cluster:start_monitoring
+mise run cluster:stop_monitoring
+mise run cluster:start_airflow
+mise run cluster:stop_airflow
+mise run cluster:start_nginx
+mise run cluster:stop_nginx
 
 # Stop cluster
-mise run docker:stop_cluster
+mise run cluster:stop
 ```
 
 ---
@@ -247,7 +253,7 @@ Airflow `3.3.2` is integrated into both `docker/compose/docker-compose-local.yml
 
 - **Unified Image & Cluster Access:** Every Airflow container uses `${hadoop_base_image}` with Airflow `3.3.2` installed in `/opt/airflow/.venv` via `uv` (backed by `mise`-managed Python `3.12`). `airflow-worker` mounts `./test_scripts` (`/opt/airflow/test_scripts`), `./conf/${AIRFLOW_ENV}/hadoop` (`/opt/hadoop/etc/hadoop`), and `./conf/${AIRFLOW_ENV}/spark` (`/opt/spark/conf`) read-only, allowing tasks to invoke `spark-submit`, `hdfs`, `pyspark==3.5.5`, or `kyuubi_runner.py` directly against the active stack.
 - **Shared PostgreSQL Metadata DB:** Rather than running a second Postgres container, Airflow connects to the existing `metastore:5432` (`postgres:13-alpine`) container using the dedicated `airflow` role and `airflow` database (`sql_alchemy_conn` and Celery `result_backend`), provisioned automatically on first boot by [`setup_scripts/metastore/db_init.sql`](setup_scripts/metastore/db_init.sql).
-  > **Note for existing setups:** Postgres only runs `/docker-entrypoint-initdb.d/db_init.sql` when `./services/{local,cluster}/metastore` is empty. If you are upgrading an existing metastore directory created before Airflow was added, either reset it (`mise run local_deldir && mise run local_credir` or `mise run cluster_deldir && mise run cluster_credir`) or manually execute the Airflow `CREATE ROLE` / `CREATE DATABASE` statements from `setup_scripts/metastore/db_init.sql` against `metastore`.
+  > **Note for existing setups:** Postgres only runs `/docker-entrypoint-initdb.d/db_init.sql` when `./services/{local,cluster}/metastore` is empty. If you are upgrading an existing metastore directory created before Airflow was added, either reset it (`mise run local:deldir && mise run local:credir` or `mise run cluster:deldir && mise run cluster:credir`) or manually execute the Airflow `CREATE ROLE` / `CREATE DATABASE` statements from `setup_scripts/metastore/db_init.sql` against `metastore`.
 - **Airflow 3 Architecture & Execution API:** Uses `CeleryExecutor` with Redis `7.2` (`redis://:@redis:6379/0`) and separates `airflow-apiserver` (`:8080`), `airflow-scheduler`, `airflow-dag-processor`, `airflow-triggerer`, `airflow-worker`, and `airflow-flower` (`:5555`). Workers communicate with the API Server over the Airflow 3 Execution API (`http://airflow-apiserver:8080/execution/`) authenticated with `jwt_secret`, rather than accessing Postgres directly.
 - **Configuration & Auth:** Active minimal settings live in [`conf/local/airflow/airflow.cfg`](conf/local/airflow/airflow.cfg) and [`conf/cluster/airflow/airflow.cfg`](conf/cluster/airflow/airflow.cfg) (with the full default reference in [`conf/local/airflow/airflow_template.cfg`](conf/local/airflow/airflow_template.cfg)). Local auth uses Airflow 3's `SimpleAuthManager` with `simple_auth_manager_all_admins = True` so `https://airflow-apiserver.localhost` signs in as admin automatically without a password prompt.
 - **DAGs, Logs & Plugins:** Bind-mounted to `./services/{local,cluster}/airflow_share/{dags,logs,plugins}` (`load_examples = False`). Tracked sample DAGs live in `test_scripts/test_dags/` — copy them into `./services/{local,cluster}/airflow_share/dags/` and `airflow-dag-processor` scans for updates every `10s`. Task execution can be monitored in Airflow UI (`https://airflow-apiserver.localhost`) and Celery Flower (`https://airflow-flower.localhost`).
@@ -289,7 +295,7 @@ You can run SQL scripts either **automatically via Kyuubi REST** or manually via
   mise run kyuubi:run_delta
   mise run kyuubi:run_sql -- ./test_scripts/sparksql_iceberg.sql
   ```
-- **Automated Parallel Stress Test via Airflow 3 DAGs:** Copy `test_scripts/test_dags/stress_iceberg_*.py` into `./services/{local,cluster}/airflow_share/dags/`, then open `https://airflow-apiserver.localhost` and trigger:
+- **Automated Parallel Stress Test via Airflow 3 DAGs:** Sync the tracked DAGs into Airflow with `mise run local:prepare_test_dag` or `mise run cluster:prepare_test_dag`, then open `https://airflow-apiserver.localhost` and trigger:
   - **`stress_iceberg_run_all`** ([stress_iceberg_run_all.py](test_scripts/test_dags/stress_iceberg_run_all.py)): triggers all 6 child DAGs (`stress_iceberg_job_1`–`6`) simultaneously using deferrable `TriggerDagRunOperator` tasks.
   - **`stress_iceberg_job_1`–`6`** ([stress_iceberg_dag_1.py](test_scripts/test_dags/stress_iceberg_dag_1.py)–`6`): each executes `/opt/airflow/test_scripts/sparksql_iceberg.sql` via Kyuubi REST over Nginx (`https://sparkgateway.localhost` on cluster / `https://gateway.localhost` on local, routed via Docker network aliases on `nginx`) using `kyuubi.engine.share.level=CONNECTION` (spawning 6 independent Spark YARN apps) and isolated databases (`stress_raw_1`–`stress_raw_6`).
 - **Manual via BeeLine / JDBC:** Connect to `jdbc:hive2://localhost:10009/default` (user: `spark`), then run [`test_scripts/sparksql_iceberg.sql`](test_scripts/sparksql_iceberg.sql) or [`test_scripts/sparksql_delta.sql`](test_scripts/sparksql_delta.sql).
